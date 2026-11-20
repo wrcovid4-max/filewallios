@@ -26,6 +26,7 @@ struct RootView: View {
             .onChange(of: scenePhase) { phase in
                 switch phase {
                 case .active:     app.isObscured = shouldObscure(captured: isScreenCaptured); app.noteActivity()
+                                  Task { await SyncCoordinator.shared.syncIfDue() }
                 case .inactive:   app.isObscured = shouldObscure(captured: true)   // app-switcher snapshot
                 case .background: app.isObscured = shouldObscure(captured: true); app.handleBackgrounding()
                 @unknown default: break

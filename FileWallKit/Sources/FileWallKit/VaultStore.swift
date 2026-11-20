@@ -440,6 +440,27 @@ public actor VaultStore {
         }
     }
 
+    /// Cloud sync: create the folder with exactly this `id` (so Android and iOS share one id per
+    /// folder and sync can never duplicate it), or refresh name/colour if it already exists.
+    /// Side (`hidden`) is only applied on creation — an existing folder never changes side.
+    public func upsertSyncedFolder(id: UUID, name: String, colorIndex: Int, hidden: Bool,
+                                   createdAt: Date) async throws {
+        try await context.perform {
+            if let existing = try self.folderObject(id) {
+                existing.name = name
+                existing.colorIndex = Int64(colorIndex)
+            } else {
+                let folder = NSEntityDescription.insertNewObject(forEntityName: "VaultFolder", into: self.context) as! VaultFolder
+                folder.id = id
+                folder.name = name
+                folder.colorIndex = Int64(colorIndex)
+                folder.dateCreated = createdAt
+                folder.isHidden = hidden
+            }
+            try self.context.save()
+        }
+    }
+
     /// Re-create a file from a backup with its exact lifecycle state. `id` is a
     /// fresh local blob UUID (the caller has already re-encrypted the plaintext to
     /// `<blobsDirectory>/<id>`). A trashed item keeps its `deletedAt` so the

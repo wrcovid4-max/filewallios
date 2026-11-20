@@ -159,6 +159,28 @@ final class GoogleAuth: NSObject, ObservableObject {
         return access
     }
 
+    /// A fresh Google **ID token** (the `openid` scope is already requested), minted via the
+    /// refresh grant. Cloud Sync exchanges it for a Firebase session so the same Google
+    /// account resolves to the same Firebase `uid` as on Android.
+    func validIDToken() async throws -> String {
+        guard let refresh = tokens?.refreshToken ?? keychain.load() else { throw AuthError.notSignedIn }
+        let json = try await postForm([
+            "grant_type": "refresh_token",
+            "refresh_token": refresh,
+            "client_id": GoogleConfig.clientID
+        ])
+        guard let idToken = json["id_token"] as? String else { throw AuthError.badResponse }
+        if let access = json["access_token"] as? String,
+           let expiresIn = (json["expires_in"] as? NSNumber)?.doubleValue {
+            tokens = Tokens(accessToken: access,
+                            expiry: Date().addingTimeInterval(expiresIn - 60),
+                            refreshToken: refresh,
+                            email: tokens?.email)
+        }
+        isSignedIn = true
+        return idToken
+    }
+
     func signOut() {
         tokens = nil
         keychain.delete()

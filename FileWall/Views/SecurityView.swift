@@ -45,7 +45,10 @@ struct SecurityView: View {
             hiddenVaultSection
             privacySection
             localArchiveSection
-            backupSection
+            Group {
+                CloudSyncSection()
+                backupSection
+            }
             aboutSection
             platformsSection
             helpSection
