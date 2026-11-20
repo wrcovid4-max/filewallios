@@ -17,6 +17,8 @@ struct VaultGridView: View {
     var selection: Binding<VaultFileSnapshot?>? = nil
 
     @State private var items: [VaultFileSnapshot] = []
+    /// Every live file on this side, any folder — what search runs over (matches Android).
+    @State private var allLive: [VaultFileSnapshot] = []
     @State private var folders: [VaultFolderSnapshot] = []
     @State private var archiveCount = 0
     @State private var trashCount = 0
@@ -56,7 +58,7 @@ struct VaultGridView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                if isRoot && !folders.isEmpty { foldersSection }
+                if isRoot && !folders.isEmpty && searchText.isEmpty { foldersSection }
                 filesSection
             }
             if isSelecting {
@@ -238,7 +240,9 @@ struct VaultGridView: View {
     }
 
     private var filteredItems: [VaultFileSnapshot] {
-        items.filter { item in
+        // Searching covers the whole vault, not just the folder on screen, so a file is always findable.
+        let source = searchText.isEmpty ? items : allLive
+        return source.filter { item in
             (categoryFilter == nil || item.category == categoryFilter)
                 && (searchText.isEmpty || item.name.localizedCaseInsensitiveContains(searchText))
         }
@@ -332,6 +336,7 @@ struct VaultGridView: View {
         do {
             let store = try await VaultService.shared.vaultStore()
             let all = try await store.liveFiles(side: side)
+            allLive = all
             items = all.filter { $0.folderID == folder?.id }
             if isRoot {
                 folders = try await store.folders(side: side)
