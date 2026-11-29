@@ -117,11 +117,9 @@ struct PortableBackupSheet: View {
                                 firebaseWorking = true
                                 defer { firebaseWorking = false }
                                 do {
-                                    if drive.googleIDToken == nil { _ = try await drive.signIn() }
-                                    guard let token = drive.googleIDToken else {
-                                        throw NSError(domain: "FileWallFirebase", code: 2, userInfo: [NSLocalizedDescriptionKey: "Google did not return an identity token."])
-                                    }
-                                    try await firebase.connect(googleIDToken: token)
+                                    if !drive.isSignedIn { _ = try await drive.signIn() }
+                                    let token = try await drive.firebaseAccessToken()
+                                    try await firebase.connect(googleAccessToken: token)
                                     firebaseMessage = "Firebase account connected."
                                 } catch { firebaseMessage = error.localizedDescription }
                             }

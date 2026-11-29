@@ -63,6 +63,8 @@ final class GoogleDriveBackup: NSObject, ASWebAuthenticationPresentationContextP
         return try await accountEmail()
     }
 
+    func firebaseAccessToken() async throws -> String { try await bearerToken() }
+
     func signOut() throws {
         accessToken = nil
         googleIDToken = nil

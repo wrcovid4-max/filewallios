@@ -41,13 +41,13 @@ final class FirebaseCloudSync {
         }
     }
 
-    func connect(googleIDToken: String) async throws {
+    func connect(googleAccessToken: String) async throws {
         guard let apiKey else { throw cloudError("Firebase is not configured in this build.") }
         var request = URLRequest(url: URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=\(apiKey)")!)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "postBody": "id_token=\(formEncode(googleIDToken))&providerId=google.com",
+            "postBody": "access_token=\(formEncode(googleAccessToken))&providerId=google.com",
             "requestUri": "https://localhost",
             "returnIdpCredential": true,
             "returnSecureToken": true

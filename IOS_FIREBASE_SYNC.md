@@ -6,7 +6,7 @@ This client uses the existing FileWall Firebase project configuration already pr
 
 - Register the iOS bundle ID `com.filewall.ios` as an iOS OAuth client in the **same Firebase / Google Cloud project** used by Android.
 - Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_REVERSED_CLIENT_ID` in the Xcode target Build Settings, as described in `IOS_GOOGLE_SETUP.md`.
-- Google OAuth returns an ID token. The app exchanges it with Firebase Identity Toolkit and keeps the Firebase refresh token in the device-only Keychain.
+- Google OAuth returns an access token. The app exchanges it with Firebase Identity Toolkit and keeps the Firebase refresh token in the device-only Keychain.
 - The project ID, Storage bucket and Firebase API key are already sourced from Android's current `firebase.xml` configuration and placed in this target's Info.plist. Keep the iOS client registered in that same project.
 
 ## Sync encryption and data
