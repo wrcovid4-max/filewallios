@@ -173,7 +173,7 @@ struct VaultHomeView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         if !selectedItemIDs.isEmpty {
-                            Menu("Selected (\\(selectedItemIDs.count))") {
+                            Menu("Selected (\(selectedItemIDs.count))") {
                                 if section == .deleted {
                                     Button("Restore Selected", systemImage: "arrow.uturn.backward") {
                                         performSelected { try vault.restore($0) }
@@ -251,7 +251,7 @@ struct VaultHomeView: View {
             Text(item.name).font(.headline).lineLimit(2)
             Text(ByteCountFormatter.string(fromByteCount: item.sizeBytes, countStyle: .file))
                 .font(.caption).foregroundStyle(.secondary)
-            itemMenu(item)
+            if !selectionMode { itemMenu(item) }
         }
         .padding(10).background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
         .contentShape(Rectangle())
