@@ -7,6 +7,8 @@ struct SettingsView: View {
     @AppStorage("filewall.sortField") private var sortField = VaultSort.date.rawValue
     @AppStorage("filewall.sortAscending") private var sortAscending = false
     @AppStorage("filewall.showDocPreviews") private var showDocPreviews = true
+    @State private var geminiAPIKey = ""
+    @State private var geminiKeyStatus = ""
 
     var body: some View {
         NavigationStack {
@@ -26,11 +28,35 @@ struct SettingsView: View {
                     Toggle("Ascending order", isOn: settingBinding($sortAscending))
                     Toggle("Document previews", isOn: settingBinding($showDocPreviews))
                 }
+                Section("AI document suggestions") {
+                    SecureField("Gemini API key", text: $geminiAPIKey)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button("Save Gemini API key") {
+                        do {
+                            try GeminiAPIKeyStore.save(geminiAPIKey)
+                            geminiAPIKey = ""
+                            geminiKeyStatus = "API key saved securely in this device's Keychain."
+                        } catch { geminiKeyStatus = error.localizedDescription }
+                    }
+                    .disabled(geminiAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if GeminiAPIKeyStore.load() != nil {
+                        Button("Remove Gemini API key", role: .destructive) {
+                            GeminiAPIKeyStore.delete()
+                            geminiAPIKey = ""
+                            geminiKeyStatus = "API key removed."
+                        }
+                    }
+                    if !geminiKeyStatus.isEmpty { Text(geminiKeyStatus).font(.footnote).foregroundStyle(.secondary) }
+                    Text("FileWall sends document text to Google Gemini only after you request suggestions and confirm. Your API key stays in this device's Keychain.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 Section {
                     Text("Appearance and view preferences sync with your FileWall account when Firebase Cloud Sync is connected. Security settings remain device-specific.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            .onAppear { if GeminiAPIKeyStore.load() != nil { geminiKeyStatus = "Gemini API key is configured on this device." } }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }

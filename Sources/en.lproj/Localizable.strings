@@ -50,3 +50,12 @@
 "OK" = "OK";
 "Preview unavailable" = "Preview unavailable";
 "Preparing secure preview…" = "Preparing secure preview…";
+"AI document suggestions" = "AI document suggestions";
+"Gemini API key" = "Gemini API key";
+"Save Gemini API key" = "Save Gemini API key";
+"Remove Gemini API key" = "Remove Gemini API key";
+"Send document text to Gemini?" = "Send document text to Gemini?";
+"Allow once" = "Allow once";
+"Allow for future documents" = "Allow for future documents";
+"AI Suggestions" = "AI Suggestions";
+"AI suggestions unavailable" = "AI suggestions unavailable";

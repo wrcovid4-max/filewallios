@@ -50,3 +50,12 @@
 "OK" = "ٹھیک ہے";
 "Preview unavailable" = "پیش نظارہ دستیاب نہیں";
 "Preparing secure preview…" = "محفوظ پیش نظارہ تیار ہو رہا ہے…";
+"AI document suggestions" = "مصنوعی ذہانت سے دستاویز کے سوالات";
+"Gemini API key" = "جیمنی API کلید";
+"Save Gemini API key" = "جیمنی API کلید محفوظ کریں";
+"Remove Gemini API key" = "جیمنی API کلید ہٹائیں";
+"Send document text to Gemini?" = "کیا دستاویز کا متن جیمنی کو بھیجنا ہے؟";
+"Allow once" = "صرف ایک بار اجازت دیں";
+"Allow for future documents" = "آئندہ دستاویزات کے لیے اجازت دیں";
+"AI Suggestions" = "مصنوعی ذہانت کی تجاویز";
+"AI suggestions unavailable" = "مصنوعی ذہانت کی تجاویز دستیاب نہیں";
