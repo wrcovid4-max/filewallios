@@ -12,7 +12,7 @@ import FileWallKit
 ///
 /// In both, Security fills the width (no blank right pane).
 struct SplitRootView: View {
-    enum Section: Hashable { case vault, hidden, security }
+    enum Section: Hashable { case vault, hidden, convert, security }
 
     /// A single selection type so the sidebar List can mix sections and folders.
     enum SidebarItem: Hashable {
@@ -70,6 +70,7 @@ struct SplitRootView: View {
                     .padding(.leading, 16)
             }
             Label("Hidden", systemImage: "eye.slash").tag(SidebarItem.section(.hidden))
+            Label("Convert", systemImage: "arrow.triangle.2.circlepath").tag(SidebarItem.section(.convert))
             Label("Security", systemImage: "shield.lefthalf.filled").tag(SidebarItem.section(.security))
         }
         .listStyle(.sidebar)
@@ -105,6 +106,7 @@ struct SplitRootView: View {
         Picker("Section", selection: Binding(get: { section ?? .vault }, set: { section = $0 })) {
             Text("Vault").tag(Section.vault)
             Text("Hidden").tag(Section.hidden)
+            Text("Convert").tag(Section.convert)
             Text("Security").tag(Section.security)
         }
         .pickerStyle(.segmented)
@@ -130,6 +132,8 @@ struct SplitRootView: View {
             NavigationStack { VaultGridView(side: .standard, folder: folder, selection: $selected) }
         case .hidden:
             NavigationStack { HiddenView(selection: $selected) }
+        case .convert:
+            NavigationStack { ConvertLandingView() }
         case .security:
             // Wide so settings fills the canvas instead of hugging a narrow column.
             NavigationStack { SecurityView() }

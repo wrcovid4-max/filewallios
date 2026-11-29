@@ -76,6 +76,9 @@ struct RootView: View {
             NavigationStack { HiddenView() }
                 .tabItem { Label("Hidden", systemImage: "eye.slash") }
 
+            NavigationStack { ConvertLandingView() }
+                .tabItem { Label("Convert", systemImage: "arrow.triangle.2.circlepath") }
+
             NavigationStack { SecurityView() }
                 .tabItem { Label("Security", systemImage: "shield.lefthalf.filled") }
         }
@@ -106,3 +109,59 @@ struct RootView: View {
         #endif
     }
 }
+
+/// Standalone converter, matching Android's dedicated Convert tab. The selected
+/// document stays security-scoped while the conversion sheet reads it; converted
+/// output is saved back into the standard encrypted vault.
+struct ConvertLandingView: View {
+    @State private var showPicker = false
+    @State private var showConverter = false
+    @State private var selectedURL: URL?
+    @State private var hasSecurityScope = false
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "arrow.triangle.2.circlepath.circle")
+                .font(.system(size: 58))
+                .foregroundStyle(.tint)
+            Text("Convert files")
+                .font(.title2.weight(.semibold))
+            Text("Extract text from PDFs, Word and PowerPoint files, or create a PDF from supported text documents. Conversions run on this device and are saved to your vault.")
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 440)
+            Button {
+                showPicker = true
+            } label: {
+                Label("Choose a file", systemImage: "doc.badge.plus")
+                    .frame(minWidth: 180)
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .navigationTitle("Convert")
+        .fileImporter(isPresented: $showPicker, allowedContentTypes: [.data],
+                      allowsMultipleSelection: false) { result in
+            guard case .success(let url) = result else { return }
+            hasSecurityScope = url.startAccessingSecurityScopedResource()
+            selectedURL = url
+            showConverter = true
+        }
+        .sheet(isPresented: $showConverter, onDismiss: releaseSelectedFile) {
+            if let selectedURL {
+                ConvertView(sourceURL: selectedURL, folderID: nil, side: .standard)
+            }
+        }
+    }
+
+    private func releaseSelectedFile() {
+        if hasSecurityScope, let selectedURL {
+            selectedURL.stopAccessingSecurityScopedResource()
+        }
+        hasSecurityScope = false
+        selectedURL = nil
+    }
+}
+
