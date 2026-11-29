@@ -37,6 +37,30 @@ extension VaultService {
             byteSize: Int64(blob.count), folderID: folderID, side: side)
     }
 
+    /// Stream a picked file into the vault without loading the whole plaintext into RAM.
+    /// This is the import path for large videos and documents; the encrypted output is
+    /// written chunk-by-chunk and only the encrypted blob is persisted.
+    @discardableResult
+    func importFile(at source: URL, name: String, mimeType: String,
+                    folderID: UUID?, side: VaultSideSelector) async throws -> VaultFileSnapshot {
+        let id = UUID()
+        let key = try await keyStore.vaultKey(for: side.keySide)
+        try FileManager.default.createDirectory(at: AppEnvironment.vaultDirectory,
+                                                withIntermediateDirectories: true)
+        let destination = AppEnvironment.vaultDirectory.appendingPathComponent(id.uuidString)
+        do {
+            try await ChunkedCipher().encryptFile(at: source, to: destination, using: key)
+            let attributes = try FileManager.default.attributesOfItem(atPath: destination.path)
+            let encryptedSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+            return try await vaultStore().importFile(
+                id: id, name: name, category: VaultCategory(mimeType: mimeType), mimeType: mimeType,
+                byteSize: encryptedSize, folderID: folderID, side: side)
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            throw error
+        }
+    }
+
     // MARK: Read
 
     /// Decrypt a file to memory (used for image display — plaintext never hits disk).

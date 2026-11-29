@@ -457,9 +457,8 @@ struct VaultGridView: View {
         for url in urls {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url) else { continue }
             let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-            _ = try? await VaultService.shared.importData(data, name: url.lastPathComponent, mimeType: mime,
+            _ = try? await VaultService.shared.importFile(at: url, name: url.lastPathComponent, mimeType: mime,
                                                           folderID: folder?.id, side: side)
         }
         await load()
