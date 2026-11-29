@@ -8,6 +8,7 @@ import CryptoKit
 final class VaultStore {
     private(set) var items: [VaultItem] = []
     private(set) var folders: [VaultFolder] = []
+    private(set) var fileTombstones: [VaultItem] = []
     private(set) var isUnlocked = true
     private(set) var lastError: String?
     private let root: URL
@@ -177,6 +178,7 @@ final class VaultStore {
             $0.folderId == folder.id && $0.deletedAt == 0 && !$0.archived
         }
         for item in liveItems {
+            recordFileTombstone(item)
             try? FileManager.default.removeItem(at: root.appendingPathComponent("blobs").appendingPathComponent(item.blobName))
             removeThumbnailCache(for: item)
         }
@@ -201,6 +203,7 @@ final class VaultStore {
     }
 
     func deletePermanently(_ item: VaultItem) throws {
+        recordFileTombstone(item)
         items.removeAll { $0.id == item.id }
         try saveMetadata()
         try? FileManager.default.removeItem(at: root.appendingPathComponent("blobs").appendingPathComponent(item.blobName))
@@ -219,6 +222,11 @@ final class VaultStore {
 
     func removeThumbnailCache(for item: VaultItem) {
         try? FileManager.default.removeItem(at: thumbnailCacheURL(for: item))
+    }
+
+    func clearFileTombstone(_ id: String) throws {
+        fileTombstones.removeAll { $0.id == id }
+        try saveMetadata()
     }
 
     func makePreview(_ item: VaultItem) throws -> URL {
@@ -312,15 +320,17 @@ final class VaultStore {
         let decoded = try JSONDecoder().decode(Metadata.self, from: data)
         items = decoded.items
         folders = decoded.folders
+        fileTombstones = decoded.fileTombstones ?? []
     }
 
     private func saveMetadata() throws {
-        let data = try JSONEncoder().encode(Metadata(items: items, folders: folders))
+        let data = try JSONEncoder().encode(Metadata(items: items, folders: folders, fileTombstones: fileTombstones))
         try data.write(to: metadataURL(), options: [.atomic, .completeFileProtection])
     }
 
     private struct Metadata: Codable {
         var items: [VaultItem]
         var folders: [VaultFolder]
+        var fileTombstones: [VaultItem]?
     }
 }
