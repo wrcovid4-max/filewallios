@@ -20,6 +20,13 @@ struct RootView: View {
 
     var body: some View {
         adaptiveContent
+            // Match Android's app-wide idle timer: every user interaction while the
+            // hidden vault is open restarts the inactivity countdown. Simultaneous
+            // recognition keeps buttons, scrolling and navigation fully interactive.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in app.noteActivity() }
+            )
             .preferredColorScheme(appearance.colorScheme)
             .languageSelection()
             .overlay { screenObscuringOverlay }
