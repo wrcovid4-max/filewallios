@@ -16,6 +16,9 @@ import CoreData
 /// escape those blocks — only `Sendable` snapshots do.
 public actor VaultStore {
 
+    /// Posted after a local vault mutation so the app can debounce cross-device sync.
+    public static let didMutateNotification = Notification.Name("FileWallKit.VaultStore.didMutate")
+
     /// 30 days. A trashed item's ciphertext stays on disk until this elapses, so
     /// Restore is lossless; the launch sweep erases anything older.
     public static let recentlyDeletedRetention: TimeInterval = 30 * 24 * 60 * 60
@@ -254,6 +257,7 @@ public actor VaultStore {
             file.deletedAt = nil
             file.folder = try folderID.flatMap { try self.folderObject($0) }
             try self.context.save()
+            NotificationCenter.default.post(name: Self.didMutateNotification, object: nil)
             return file.snapshot(retention: self.retention)
         }
     }
@@ -267,6 +271,7 @@ public actor VaultStore {
             guard let file = try self.fileObject(id) else { throw VaultError.notFound }
             file.folder = try folderID.flatMap { try self.folderObject($0) }
             try self.context.save()
+            NotificationCenter.default.post(name: Self.didMutateNotification, object: nil)
         }
     }
 
@@ -319,6 +324,7 @@ public actor VaultStore {
             let blobID = file.id
             self.context.delete(file)
             try self.context.save()
+            NotificationCenter.default.post(name: Self.didMutateNotification, object: nil)
             self.deleteBlob(blobID)
         }
     }
@@ -332,6 +338,7 @@ public actor VaultStore {
             let ids = files.map { $0.id }
             files.forEach { self.context.delete($0) }
             try self.context.save()
+            NotificationCenter.default.post(name: Self.didMutateNotification, object: nil)
             ids.forEach { self.deleteBlob($0) }
             return ids.count
         }
@@ -367,6 +374,7 @@ public actor VaultStore {
             folder.dateCreated = Date()
             folder.isHidden = side.isHidden
             try self.context.save()
+            NotificationCenter.default.post(name: Self.didMutateNotification, object: nil)
             return self.folderSnapshot(folder)
         }
     }
@@ -384,6 +392,7 @@ public actor VaultStore {
             guard let folder = try self.folderObject(id) else { throw VaultError.notFound }
             folder.name = newName
             try self.context.save()
+            NotificationCenter.default.post(name: Self.didMutateNotification, object: nil)
         }
     }
 
@@ -394,6 +403,7 @@ public actor VaultStore {
             guard let folder = try self.folderObject(id) else { throw VaultError.notFound }
             self.context.delete(folder)
             try self.context.save()
+            NotificationCenter.default.post(name: Self.didMutateNotification, object: nil)
         }
     }
 
@@ -509,6 +519,7 @@ public actor VaultStore {
             guard let file = try self.fileObject(id) else { throw VaultError.notFound }
             try body(file)
             try self.context.save()
+            NotificationCenter.default.post(name: Self.didMutateNotification, object: nil)
         }
     }
 
