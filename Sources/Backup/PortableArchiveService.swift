@@ -19,7 +19,7 @@ final class PortableArchiveService {
                 sizeBytes: $0.sizeBytes, addedAt: $0.addedAt, folderId: $0.folderId,
                 hidden: $0.hidden, archived: $0.archived, deletedAt: $0.deletedAt, entry: "blobs/\($0.id)")
         }
-        let manifestFolders = vault.folders.map {
+        let manifestFolders = vault.folders.filter { !$0.isDeleted }.map {
             VaultManifest.ManifestFolder(id: $0.id, name: $0.name, colorIndex: $0.colorIndex,
                 createdAt: $0.createdAt, hidden: $0.hidden)
         }

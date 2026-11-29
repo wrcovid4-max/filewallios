@@ -123,7 +123,7 @@ final class VaultStore {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let folder = VaultFolder(id: UUID().uuidString.lowercased(), name: trimmed, colorIndex: 0,
-                                 createdAt: nowMillis, hidden: hidden, updatedAt: nowMillis)
+                                 createdAt: nowMillis, hidden: hidden, deletedAt: 0, updatedAt: nowMillis)
         folders.append(folder)
         try saveMetadata()
     }
@@ -148,7 +148,10 @@ final class VaultStore {
             items[index].folderId = nil
             items[index].updatedAt = nowMillis
         }
-        folders.removeAll { $0.id == folder.id }
+        if let index = folders.firstIndex(where: { $0.id == folder.id }) {
+            folders[index].deletedAt = nowMillis
+            folders[index].updatedAt = nowMillis
+        }
         try saveMetadata()
     }
 

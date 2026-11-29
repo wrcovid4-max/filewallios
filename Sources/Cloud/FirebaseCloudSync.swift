@@ -127,6 +127,7 @@ final class FirebaseCloudSync {
                 }
                 continue
             }
+            if local == nil && remote.item.deletedAt > 0 { continue }
             if local == nil || remote.updatedAt > (local?.modifiedAt ?? 0) {
                 try vault.upsertRemoteItem(remote.item)
                 if remote.item.deletedAt == 0, passphrase != nil, remote.status == "ready" {

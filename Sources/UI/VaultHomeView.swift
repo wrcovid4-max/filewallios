@@ -71,7 +71,7 @@ struct VaultHomeView: View {
                     }
                 }
                 Section("Folders") {
-                    ForEach(vault.folders.filter { !$0.hidden || hiddenSecurity.isUnlocked }) { folder in
+                    ForEach(vault.folders.filter { !$0.isDeleted && (!$0.hidden || hiddenSecurity.isUnlocked) }) { folder in
                         Button {
                             selectedFolderID = folder.id
                             section = .unlocked
@@ -230,7 +230,7 @@ struct VaultHomeView: View {
                 Button(item.hidden ? "Unhide" : "Hide", systemImage: "eye.slash") { perform { try vault.setHidden(item, hidden: !item.hidden) } }
                 Menu("Move to Folder") {
                     Button("Root", systemImage: "tray") { perform { try vault.moveItem(item, to: nil) } }
-                    ForEach(vault.folders.filter { !$0.hidden || hiddenSecurity.isUnlocked }) { folder in
+                    ForEach(vault.folders.filter { !$0.isDeleted && (!$0.hidden || hiddenSecurity.isUnlocked) }) { folder in
                         Button(folder.name, systemImage: "folder") { perform { try vault.moveItem(item, to: folder.id) } }
                     }
                 }

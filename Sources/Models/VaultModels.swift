@@ -43,9 +43,11 @@ struct VaultFolder: Codable, Identifiable, Hashable {
     var colorIndex: Int
     var createdAt: Int64
     var hidden: Bool
+    var deletedAt: Int64? = nil
     var updatedAt: Int64? = nil
 
     var modifiedAt: Int64 { updatedAt ?? createdAt }
+    var isDeleted: Bool { (deletedAt ?? 0) > 0 }
 }
 
 struct VaultManifest: Codable {
