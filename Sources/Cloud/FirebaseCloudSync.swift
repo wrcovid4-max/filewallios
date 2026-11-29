@@ -143,6 +143,7 @@ final class FirebaseCloudSync {
             uploaded += 1
             if passphrase == nil { metadataOnly += 1 }
         }
+        try await syncSettings(uid: uid, token: token)
         return SyncResult(uploaded: uploaded, downloaded: downloaded, metadataOnly: metadataOnly)
     }
 
@@ -219,6 +220,75 @@ final class FirebaseCloudSync {
         let (data, response) = try await session.data(for: request)
         try check(response, data: data)
         return (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["documents"] as? [[String: Any]] ?? []
+    }
+
+
+    private func syncSettings(uid: String, token: String) async throws {
+        let url = firestoreURL("users/\(uid)/meta/settings")
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await session.data(for: request)
+        var remoteFields: [String: Any]?
+        if let http = response as? HTTPURLResponse, http.statusCode == 404 {
+            remoteFields = nil
+        } else {
+            try check(response, data: data)
+            remoteFields = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["fields"] as? [String: Any]
+        }
+
+        let defaults = UserDefaults.standard
+        let localUpdated = (defaults.object(forKey: "filewall.settings.updatedAt") as? NSNumber)?.int64Value ?? 0
+        let remoteUpdated = remoteFields.map { intValue($0, "updatedAt") } ?? 0
+        if let remoteFields, remoteUpdated >= localUpdated && remoteUpdated > 0 {
+            if let theme = stringValue(remoteFields, "theme") {
+                defaults.set(theme.lowercased(), forKey: "filewall.theme")
+            }
+            if let grid = (remoteFields["gridView"] as? [String: Any])?["booleanValue"] as? Bool {
+                defaults.set(grid, forKey: "filewall.gridView")
+            }
+            if let sort = stringValue(remoteFields, "sortField") {
+                let localSort: String
+                switch sort {
+                case "NAME": localSort = "Name"
+                case "SIZE": localSort = "Size"
+                case "TYPE": localSort = "Type"
+                default: localSort = "Date Added"
+                }
+                defaults.set(localSort, forKey: "filewall.sortField")
+            }
+            if let ascending = (remoteFields["sortAscending"] as? [String: Any])?["booleanValue"] as? Bool {
+                defaults.set(ascending, forKey: "filewall.sortAscending")
+            }
+            if let previews = (remoteFields["showDocPreviews"] as? [String: Any])?["booleanValue"] as? Bool {
+                defaults.set(previews, forKey: "filewall.showDocPreviews")
+            }
+            defaults.set(remoteUpdated, forKey: "filewall.settings.updatedAt")
+        } else {
+            let localSort: String
+            switch defaults.string(forKey: "filewall.sortField") ?? "Date Added" {
+            case "Name": localSort = "NAME"
+            case "Size": localSort = "SIZE"
+            case "Type": localSort = "TYPE"
+            default: localSort = "DATE_ADDED"
+            }
+            let updated = max(Int64(Date().timeIntervalSince1970 * 1000), localUpdated + 1)
+            let fields: [String: Any] = [
+                "theme": stringField((defaults.string(forKey: "filewall.theme") ?? "system").uppercased()),
+                "gridView": booleanField(defaults.object(forKey: "filewall.gridView") as? Bool ?? true),
+                "sortField": stringField(localSort),
+                "sortAscending": booleanField(defaults.object(forKey: "filewall.sortAscending") as? Bool ?? false),
+                "showDocPreviews": booleanField(defaults.object(forKey: "filewall.showDocPreviews") as? Bool ?? true),
+                "updatedAt": integerField(updated)
+            ]
+            var patch = URLRequest(url: url)
+            patch.httpMethod = "PATCH"
+            patch.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            patch.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            patch.httpBody = try JSONSerialization.data(withJSONObject: ["fields": fields])
+            let (patchData, patchResponse) = try await session.data(for: patch)
+            try check(patchResponse, data: patchData)
+            defaults.set(updated, forKey: "filewall.settings.updatedAt")
+        }
     }
 
     private func patchDocument(_ collection: String, id: String, uid: String, fields: [String: Any], token: String) async throws {

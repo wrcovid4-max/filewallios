@@ -22,4 +22,4 @@ This client uses the existing FileWall Firebase project configuration already pr
 
 Google Drive backup and Firebase Cloud Sync are separate Android features and are both exposed in the iOS Backup & Restore screen. Drive uses the `appDataFolder` archive plus managed key. Firebase sync uses Firestore metadata and Storage objects encrypted per file with the sync passphrase.
 
-The first implementation is a manual sync pass. Background scheduling, realtime listeners, settings sync, tombstone cleanup and end-to-end Android/iOS account tests remain follow-up work. Do not treat Firebase sync as production-verified until a real account test succeeds on both platforms.
+The first implementation is a manual sync pass. Background scheduling, realtime listeners, tombstone cleanup and end-to-end Android/iOS account tests remain follow-up work. Cosmetic settings now sync through the shared `users/{uid}/meta/settings` document. Do not treat Firebase sync as production-verified until a real account test succeeds on both platforms.

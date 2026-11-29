@@ -6,6 +6,7 @@ struct VaultThumbnailView: View {
     @Environment(VaultStore.self) private var vault
     let item: VaultItem
     @State private var thumbnail: UIImage?
+    @AppStorage("filewall.showDocPreviews") private var showDocPreviews = true
 
     var body: some View {
         Group {
@@ -21,8 +22,9 @@ struct VaultThumbnailView: View {
             }
         }
         .clipped()
-        .task(id: item.id) {
+        .task(id: "\(item.id)-\(showDocPreviews)") {
             guard ["Images", "Videos", "PDFs"].contains(item.category) else { return }
+            if item.category == "PDFs" && !showDocPreviews { return }
             let url: URL
             do { url = try vault.makePreview(item) }
             catch { return }

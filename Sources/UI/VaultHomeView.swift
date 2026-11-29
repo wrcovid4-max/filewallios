@@ -7,14 +7,15 @@ struct VaultHomeView: View {
     @State private var hiddenSecurity = HiddenVaultSecurity()
     @State private var showingHiddenGate = false
     @State private var section: VaultSection = .unlocked
-    @State private var sort: VaultSort = .date
-    @State private var ascending = false
-    @State private var grid = true
+    @AppStorage("filewall.sortField") private var sortRaw = VaultSort.date.rawValue
+    @AppStorage("filewall.sortAscending") private var ascending = false
+    @AppStorage("filewall.gridView") private var grid = true
     @State private var search = ""
     @State private var showingImporter = false
     @State private var showingFolder = false
     @State private var showingBackup = false
     @State private var showingConvert = false
+    @State private var showingSettings = false
     @State private var selectedItem: VaultItem?
     @State private var folderName = ""
     @State private var selectedFolderID: String?
@@ -43,7 +44,7 @@ struct VaultHomeView: View {
         let filtered = inFolder.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
         return filtered.sorted {
             let comparison: ComparisonResult
-            switch sort {
+            switch VaultSort(rawValue: sortRaw) ?? .date {
             case .date: comparison = $0.addedAt == $1.addedAt ? .orderedSame : ($0.addedAt < $1.addedAt ? .orderedAscending : .orderedDescending)
             case .name: comparison = $0.name.localizedStandardCompare($1.name)
             case .size: comparison = $0.sizeBytes == $1.sizeBytes ? .orderedSame : ($0.sizeBytes < $1.sizeBytes ? .orderedAscending : .orderedDescending)
@@ -107,15 +108,18 @@ struct VaultHomeView: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
                 HStack {
-                    Picker("Sort", selection: $sort) {
-                        ForEach(VaultSort.allCases) { Text($0.rawValue).tag($0) }
+                    Picker("Sort", selection: Binding(
+                        get: { sortRaw },
+                        set: { sortRaw = $0; settingsTouched() }
+                    )) {
+                        ForEach(VaultSort.allCases) { Text($0.rawValue).tag($0.rawValue) }
                     }
                     .pickerStyle(.menu)
-                    Button { ascending.toggle() } label: {
+                    Button { ascending.toggle(); settingsTouched() } label: {
                         Image(systemName: ascending ? "arrow.up" : "arrow.down")
                     }
                     .accessibilityLabel(ascending ? "Ascending order" : "Descending order")
-                    Button { grid.toggle() } label: {
+                    Button { grid.toggle(); settingsTouched() } label: {
                         Image(systemName: grid ? "list.bullet" : "square.grid.2x2")
                     }
                     .accessibilityLabel(grid ? "Switch to list view" : "Switch to grid view")
@@ -158,12 +162,14 @@ struct VaultHomeView: View {
                         Button("Import Files", systemImage: "square.and.arrow.down") { showingImporter = true }
                         Button("Backup & Restore", systemImage: "externaldrive.badge.timemachine") { showingBackup = true }
                         Button("Convert", systemImage: "doc.badge.gearshape") { showingConvert = true }
+                        Button("Settings", systemImage: "gearshape") { showingSettings = true }
                     } label: { Image(systemName: "plus") }
                 }
             }
         }
         .sheet(isPresented: $showingBackup) { PortableBackupSheet().environment(vault) }
         .sheet(isPresented: $showingConvert) { ConvertView().environment(vault) }
+        .sheet(isPresented: $showingSettings) { SettingsView() }
         .sheet(item: $selectedItem) { item in FilePreviewSheet(item: item).environment(vault) }
         .alert("Rename folder", isPresented: $showingRenameFolder) {
             TextField("Folder name", text: $folderName)
@@ -238,6 +244,10 @@ struct VaultHomeView: View {
                 Button("Move to Recently Deleted", systemImage: "trash", role: .destructive) { perform { try vault.moveToTrash(item) } }
             }
         } label: { Image(systemName: "ellipsis").padding(8) }
+    }
+
+    private func settingsTouched() {
+        UserDefaults.standard.set(Int64(Date().timeIntervalSince1970 * 1000), forKey: "filewall.settings.updatedAt")
     }
 
     private func perform(_ action: () throws -> Void) {
