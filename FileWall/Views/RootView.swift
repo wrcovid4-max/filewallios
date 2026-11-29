@@ -31,6 +31,9 @@ struct RootView: View {
             .preferredColorScheme(appearance.colorScheme)
             .languageSelection()
             .overlay { screenObscuringOverlay }
+            .onReceive(NotificationCenter.default.publisher(for: VaultStore.didMutateNotification)) { _ in
+                SyncCoordinator.shared.scheduleMutationSync()
+            }
             .onChange(of: scenePhase) { phase in
                 switch phase {
                 case .active:     app.isObscured = shouldObscure(captured: isScreenCaptured); app.noteActivity()

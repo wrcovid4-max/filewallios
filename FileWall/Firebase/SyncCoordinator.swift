@@ -9,8 +9,8 @@ import FileWallKit
 ///   state flags sync as soon as you're signed in. Bytes only leave the device as ciphertext under
 ///   `SyncCrypto` (PBKDF2 + AES-GCM, identical to Android), so Firebase never sees plaintext.
 /// - **Hidden items are included**, flagged `hidden = true`, same as Android.
-/// - **No per-mutation hooks.** A sync pass diffs the vault against a local ledger, so it can be
-///   triggered from one place (Sync Now, app foreground) and is safe to repeat.
+/// - **Debounced mutation sync.** VaultStore posts after local edits; the app debounces those
+///   events before syncing. Foreground and manual sync remain available as fallbacks.
 ///
 /// Known limits (documented, not silent):
 /// - A remote item can't switch an existing local item between standard/hidden sides (that needs
@@ -36,6 +36,7 @@ final class SyncCoordinator: ObservableObject {
     private let passphrases = SyncPassphraseStore()
     private var ledger = SyncLedger.load()
     private var running = false
+    private var pendingMutationSync: Task<Void, Never>?
 
     var isAvailable: Bool { FirebaseConfig.isConfigured }
     var isSignedIn: Bool { GoogleAuth.shared.isSignedIn }
@@ -78,6 +79,16 @@ final class SyncCoordinator: ObservableObject {
         guard isSignedIn, isAvailable else { return }
         let last = Date(timeIntervalSince1970: TimeInterval(ledger.lastSyncAt) / 1000)
         if Date().timeIntervalSince(last) >= minInterval { await syncNow() }
+    }
+
+    /// Debounce local vault edits so a burst of imports or moves produces one sync pass.
+    func scheduleMutationSync(after delay: UInt64 = 3_000_000_000) {
+        pendingMutationSync?.cancel()
+        pendingMutationSync = Task {
+            try? await Task.sleep(nanoseconds: delay)
+            guard !Task.isCancelled else { return }
+            await syncNow()
+        }
     }
 
     // MARK: - The sync pass
