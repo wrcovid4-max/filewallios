@@ -11,13 +11,17 @@ final class VaultStore {
     private(set) var isUnlocked = true
     private(set) var lastError: String?
     private let root: URL
+    private let previewRoot: URL
     private var key: SymmetricKey?
 
     init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         root = base.appendingPathComponent("FileWall", isDirectory: true)
+        previewRoot = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("FileWallPreview", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: root.appendingPathComponent("blobs"), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: previewRoot, withIntermediateDirectories: true)
+            try clearPreviewCache()
             key = try KeychainKey.loadOrCreate()
             try loadMetadata()
             try purgeExpiredTrash()
@@ -123,6 +127,27 @@ final class VaultStore {
         items.removeAll { $0.id == item.id }
         try saveMetadata()
         try FileManager.default.removeItem(at: root.appendingPathComponent("blobs").appendingPathComponent(item.blobName))
+    }
+
+    func makePreview(_ item: VaultItem) throws -> URL {
+        guard let key else { throw VaultCipherError.invalidFormat }
+        try FileManager.default.createDirectory(at: previewRoot, withIntermediateDirectories: true)
+        let ext = item.fileExtension.isEmpty ? "file" : item.fileExtension
+        let destination = previewRoot.appendingPathComponent(UUID().uuidString + "." + ext)
+        let source = root.appendingPathComponent("blobs").appendingPathComponent(item.blobName)
+        try ChunkedVaultCipher.decrypt(source: source, destination: destination, key: key)
+        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: destination.path)
+        return destination
+    }
+
+    func clearPreviewCache() throws {
+        let files = try FileManager.default.contentsOfDirectory(at: previewRoot, includingPropertiesForKeys: nil)
+        for file in files { try? FileManager.default.removeItem(at: file) }
+    }
+
+    func removePreview(_ url: URL) {
+        guard url.deletingLastPathComponent() == previewRoot else { return }
+        try? FileManager.default.removeItem(at: url)
     }
 
     func exportDecrypted(_ item: VaultItem, to destination: URL) throws {

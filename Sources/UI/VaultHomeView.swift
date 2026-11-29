@@ -14,6 +14,7 @@ struct VaultHomeView: View {
     @State private var showingImporter = false
     @State private var showingFolder = false
     @State private var showingBackup = false
+    @State private var selectedItem: VaultItem?
     @State private var folderName = ""
 
     private var sourceItems: [VaultItem] {
@@ -115,12 +116,14 @@ struct VaultHomeView: View {
             }
         }
         .sheet(isPresented: $showingBackup) { PortableBackupSheet().environment(vault) }
+        .sheet(item: $selectedItem) { item in FilePreviewSheet(item: item).environment(vault) }
         .sheet(isPresented: $showingHiddenGate, onDismiss: {
             if !hiddenSecurity.isUnlocked { section = .unlocked }
         }) { HiddenVaultGateView(security: hiddenSecurity) }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active {
                 hiddenSecurity.lock()
+                try? vault.clearPreviewCache()
                 if section == .hidden { section = .unlocked }
             }
         }
@@ -142,6 +145,8 @@ struct VaultHomeView: View {
             itemMenu(item)
         }
         .padding(10).background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+        .contentShape(Rectangle())
+        .onTapGesture { selectedItem = item }
     }
 
     private func itemRow(_ item: VaultItem) -> some View {
@@ -155,6 +160,8 @@ struct VaultHomeView: View {
             Spacer()
             itemMenu(item)
         }
+        .contentShape(Rectangle())
+        .onTapGesture { selectedItem = item }
     }
 
     @ViewBuilder private func itemMenu(_ item: VaultItem) -> some View {
