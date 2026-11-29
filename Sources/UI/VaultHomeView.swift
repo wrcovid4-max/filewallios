@@ -10,6 +10,7 @@ struct VaultHomeView: View {
     @State private var search = ""
     @State private var showingImporter = false
     @State private var showingFolder = false
+    @State private var showingBackup = false
     @State private var folderName = ""
 
     private var sourceItems: [VaultItem] {
@@ -101,10 +102,12 @@ struct VaultHomeView: View {
                     Menu {
                         Button("New Folder", systemImage: "folder.badge.plus") { showingFolder = true }
                         Button("Import Files", systemImage: "square.and.arrow.down") { showingImporter = true }
+                        Button("Backup & Restore", systemImage: "externaldrive.badge.timemachine") { showingBackup = true }
                     } label: { Image(systemName: "plus") }
                 }
             }
         }
+        .sheet(isPresented: $showingBackup) { PortableBackupSheet().environment(vault) }
         .alert("FileWall", isPresented: Binding(
             get: { vault.lastError != nil },
             set: { if !$0 { vault.clearError() } }
