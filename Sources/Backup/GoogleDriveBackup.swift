@@ -8,6 +8,7 @@ import UIKit
 final class GoogleDriveBackup: NSObject, ASWebAuthenticationPresentationContextProviding {
     private let tokenService = "com.filewall.ios.google"
     private let tokenAccount = "refresh-token"
+    private(set) var googleIDToken: String?
     private var accessToken: String?
     private var accessTokenExpiry = Date.distantPast
     private var authSession: ASWebAuthenticationSession?
@@ -56,6 +57,7 @@ final class GoogleDriveBackup: NSObject, ASWebAuthenticationPresentationContextP
         }
         let token = try await exchangeCode(code, verifier: verifier, redirectURI: redirectURI, clientID: clientID)
         if let refresh = token.refreshToken { try saveRefreshToken(refresh) }
+        googleIDToken = token.idToken
         accessToken = token.accessToken
         accessTokenExpiry = Date().addingTimeInterval(TimeInterval(token.expiresIn - 60))
         return try await accountEmail()
@@ -63,6 +65,7 @@ final class GoogleDriveBackup: NSObject, ASWebAuthenticationPresentationContextP
 
     func signOut() throws {
         accessToken = nil
+        googleIDToken = nil
         accessTokenExpiry = .distantPast
         deleteRefreshToken()
     }
@@ -93,8 +96,9 @@ final class GoogleDriveBackup: NSObject, ASWebAuthenticationPresentationContextP
         let accessToken: String
         let expiresIn: Int
         let refreshToken: String?
+        let idToken: String?
         enum CodingKeys: String, CodingKey {
-            case accessToken = "access_token", expiresIn = "expires_in", refreshToken = "refresh_token"
+            case accessToken = "access_token", expiresIn = "expires_in", refreshToken = "refresh_token", idToken = "id_token"
         }
     }
 

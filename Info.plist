@@ -10,6 +10,9 @@
 <key>LSRequiresIPhoneOS</key><true/>
 <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><true/></dict>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+<key>FirebaseAPIKey</key><string>AIzaSyCt7BSnXIof8qTFz3UmKDO0gYMlHK8FH90</string>
+<key>FirebaseProjectID</key><string>filewall-21cb8</string>
+<key>FirebaseStorageBucket</key><string>filewall-21cb8.firebasestorage.app</string>
 <key>GoogleOAuthClientID</key><string>$(GOOGLE_OAUTH_CLIENT_ID)</string>
 <key>GoogleOAuthReversedClientID</key><string>$(GOOGLE_OAUTH_REVERSED_CLIENT_ID)</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>$(GOOGLE_OAUTH_REVERSED_CLIENT_ID)</string></array></dict></array>

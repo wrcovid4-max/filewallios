@@ -17,6 +17,10 @@ struct PortableBackupSheet: View {
     @State private var cloudWorking = false
     @State private var cloudMessage: String?
     @State private var googleEmail: String?
+    @State private var firebase = FirebaseCloudSync()
+    @State private var syncPassphrase = ""
+    @State private var firebaseWorking = false
+    @State private var firebaseMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -79,6 +83,52 @@ struct PortableBackupSheet: View {
                     }
                     if cloudWorking { ProgressView("Contacting Google…") }
                     if let cloudMessage { Text(cloudMessage).font(.footnote).foregroundStyle(.secondary) }
+                }
+                Section("Firebase Cloud Sync") {
+                    if !firebase.isConfigured {
+                        Text("Firebase project configuration is missing.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    } else if firebase.isSignedIn {
+                        Label("Firebase account connected", systemImage: "arrow.triangle.2.circlepath.icloud")
+                        SecureField("Cross-device sync passphrase", text: $syncPassphrase)
+                        Button("Save sync passphrase") {
+                            do {
+                                try firebase.setSyncPassphrase(syncPassphrase)
+                                firebaseMessage = "Sync passphrase saved in this device's Keychain."
+                            } catch { firebaseMessage = error.localizedDescription }
+                        }.disabled(syncPassphrase.utf8.count < 8)
+                        Button("Sync now") {
+                            Task {
+                                firebaseWorking = true
+                                defer { firebaseWorking = false }
+                                do {
+                                    let result = try await firebase.syncNow(vault: vault)
+                                    firebaseMessage = "Sync complete: \(result.uploaded) uploaded, \(result.downloaded) downloaded, \(result.metadataOnly) waiting for a sync passphrase."
+                                } catch { firebaseMessage = error.localizedDescription }
+                            }
+                        }.disabled(firebaseWorking)
+                        Button("Disconnect Firebase", role: .destructive) {
+                            firebase.signOut()
+                            firebaseMessage = "Firebase disconnected."
+                        }
+                    } else {
+                        Button("Connect Firebase with Google") {
+                            Task {
+                                firebaseWorking = true
+                                defer { firebaseWorking = false }
+                                do {
+                                    if drive.googleIDToken == nil { _ = try await drive.signIn() }
+                                    guard let token = drive.googleIDToken else {
+                                        throw NSError(domain: "FileWallFirebase", code: 2, userInfo: [NSLocalizedDescriptionKey: "Google did not return an identity token."])
+                                    }
+                                    try await firebase.connect(googleIDToken: token)
+                                    firebaseMessage = "Firebase account connected."
+                                } catch { firebaseMessage = error.localizedDescription }
+                            }
+                        }.disabled(firebaseWorking || !drive.isConfigured)
+                    }
+                    if firebaseWorking { ProgressView("Syncing…") }
+                    if let firebaseMessage { Text(firebaseMessage).font(.footnote).foregroundStyle(.secondary) }
                 }
                 if working { ProgressView("Working…") }
                 if let status {

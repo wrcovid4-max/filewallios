@@ -49,7 +49,7 @@ final class VaultStore {
         let item = VaultItem(id: id, name: manifestItem.name, mimeType: manifestItem.mimeType,
             sizeBytes: manifestItem.sizeBytes, addedAt: manifestItem.addedAt, folderId: manifestItem.folderId,
             hidden: manifestItem.hidden, archived: manifestItem.archived, deletedAt: manifestItem.deletedAt,
-            blobName: blobName)
+            blobName: blobName, updatedAt: nowMillis)
         items.append(item)
         do { try saveMetadata() } catch {
             try? FileManager.default.removeItem(at: blob)
@@ -71,7 +71,7 @@ final class VaultStore {
                 id: id, name: url.lastPathComponent,
                 mimeType: values.contentType?.preferredMIMEType ?? "application/octet-stream",
                 sizeBytes: Int64(values.fileSize ?? 0), addedAt: Int64(Date().timeIntervalSince1970 * 1000),
-                folderId: nil, hidden: false, archived: false, deletedAt: 0, blobName: id + ".fw"
+                folderId: nil, hidden: false, archived: false, deletedAt: 0, blobName: id + ".fw", updatedAt: Int64(Date().timeIntervalSince1970 * 1000)
             )
             items.append(item)
             try saveMetadata()
@@ -85,13 +85,15 @@ final class VaultStore {
         guard let index = items.firstIndex(where: { $0.id == item.id }),
               !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         items[index].name = name
+        items[index].updatedAt = nowMillis
         try saveMetadata()
     }
 
     func moveToTrash(_ item: VaultItem) throws {
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         items[index].archived = false
-        items[index].deletedAt = Int64(Date().timeIntervalSince1970 * 1000)
+        items[index].deletedAt = nowMillis
+        items[index].updatedAt = nowMillis
         try saveMetadata()
     }
 
@@ -99,18 +101,21 @@ final class VaultStore {
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         items[index].deletedAt = 0
         items[index].archived = false
+        items[index].updatedAt = nowMillis
         try saveMetadata()
     }
 
     func setHidden(_ item: VaultItem, hidden: Bool) throws {
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         items[index].hidden = hidden
+        items[index].updatedAt = nowMillis
         try saveMetadata()
     }
 
     func setArchived(_ item: VaultItem, archived: Bool) throws {
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         items[index].archived = archived
+        items[index].updatedAt = nowMillis
         try saveMetadata()
     }
 
@@ -118,7 +123,7 @@ final class VaultStore {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let folder = VaultFolder(id: UUID().uuidString.lowercased(), name: trimmed, colorIndex: 0,
-                                 createdAt: Int64(Date().timeIntervalSince1970 * 1000), hidden: hidden)
+                                 createdAt: nowMillis, hidden: hidden, updatedAt: nowMillis)
         folders.append(folder)
         try saveMetadata()
     }
@@ -167,6 +172,42 @@ final class VaultStore {
         items.removeAll { ids.contains($0.id) }
         try saveMetadata()
     }
+
+    func upsertRemoteItem(_ item: VaultItem) throws {
+        if let index = items.firstIndex(where: { $0.id == item.id }) { items[index] = item }
+        else { items.append(item) }
+        try saveMetadata()
+    }
+
+    func hasBlob(for item: VaultItem) -> Bool {
+        FileManager.default.fileExists(atPath: root.appendingPathComponent("blobs").appendingPathComponent(item.blobName).path)
+    }
+
+    func plaintextData(for item: VaultItem) throws -> Data {
+        guard let key else { throw VaultCipherError.invalidFormat }
+        let temporary = previewRoot.appendingPathComponent(UUID().uuidString + ".plain")
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        let source = root.appendingPathComponent("blobs").appendingPathComponent(item.blobName)
+        try ChunkedVaultCipher.decrypt(source: source, destination: temporary, key: key)
+        return try Data(contentsOf: temporary)
+    }
+
+    func writeIncomingPlaintext(_ plaintext: Data, for item: VaultItem) throws {
+        guard let key else { throw VaultCipherError.invalidFormat }
+        let staging = previewRoot.appendingPathComponent(UUID().uuidString + ".incoming")
+        defer { try? FileManager.default.removeItem(at: staging) }
+        try plaintext.write(to: staging, options: [.atomic, .completeFileProtection])
+        let blobName = item.id + ".fw"
+        let destination = root.appendingPathComponent("blobs").appendingPathComponent(blobName)
+        try ChunkedVaultCipher.encrypt(source: staging, destination: destination, key: key)
+        let stored = VaultItem(id: item.id, name: item.name, mimeType: item.mimeType,
+            sizeBytes: item.sizeBytes, addedAt: item.addedAt, folderId: item.folderId,
+            hidden: item.hidden, archived: item.archived, deletedAt: item.deletedAt,
+            blobName: blobName, updatedAt: item.updatedAt)
+        try upsertRemoteItem(stored)
+    }
+
+    private var nowMillis: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
 
     private func metadataURL() -> URL { root.appendingPathComponent("vault.json") }
 

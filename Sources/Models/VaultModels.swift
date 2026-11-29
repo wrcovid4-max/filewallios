@@ -21,7 +21,9 @@ struct VaultItem: Codable, Identifiable, Hashable {
     var archived: Bool
     var deletedAt: Int64
     var blobName: String
+    var updatedAt: Int64? = nil
 
+    var modifiedAt: Int64 { updatedAt ?? addedAt }
     var fileExtension: String { URL(fileURLWithPath: name).pathExtension.lowercased() }
     var category: String {
         if mimeType.hasPrefix("image/") { return "Images" }
@@ -41,6 +43,9 @@ struct VaultFolder: Codable, Identifiable, Hashable {
     var colorIndex: Int
     var createdAt: Int64
     var hidden: Bool
+    var updatedAt: Int64? = nil
+
+    var modifiedAt: Int64 { updatedAt ?? createdAt }
 }
 
 struct VaultManifest: Codable {
