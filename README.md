@@ -13,8 +13,7 @@ development and sideloading to registered devices.
 
 ## Start here
 
-- **[MACOS_SETUP.md](MACOS_SETUP.md)** — clone the branch, run the tests, and
-  (later) create the Xcode app project. Read this first.
+- **[MACOS_SETUP.md](MACOS_SETUP.md)** — clone with submodules, run the tests, open the committed Xcode project, and configure signing. Read this first.
 - **[FileWallKit/README.md](FileWallKit/README.md)** — the crypto + storage core
   and its test suite. This is the foundation; it builds and tests on macOS with
   no simulator.
@@ -34,5 +33,4 @@ FileWall/        iOS + iPadOS app source (App Intents live here, not in the kit)
 ```
 
 Everything lives in this repo and is developed on the branch
-`claude/filewall-apple-platforms-bgnpui`. Nothing is stored locally that isn't
-committed — a fresh `git clone` restores the whole project.
+`claude/filewall-apple-platforms-bgnpui`. Nothing is stored locally that isn't committed — use `git clone --recurse-submodules` to restore the whole project, including the shared LanguageKit package.
