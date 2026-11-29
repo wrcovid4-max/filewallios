@@ -16,6 +16,7 @@ This client uses the existing FileWall Firebase project configuration already pr
 - The sync passphrase is separate from the hidden-vault PIN and the local `.fwvault` export passphrase. It is stored in the device-only Keychain after the user enters it.
 - Each device decrypts portable sync bytes and re-encrypts them with its own local Keychain-backed vault key. A device's local ciphertext is never uploaded as-is.
 - Without a sync passphrase, metadata can sync but file contents remain metadata-only until the passphrase is set on that device.
+- The current manual sync implementation caps each file at 200 MiB to avoid loading very large GCM payloads into memory.
 
 ## Important distinction
 

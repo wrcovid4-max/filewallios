@@ -51,8 +51,16 @@ struct VaultFolder: Codable, Identifiable, Hashable {
 struct VaultManifest: Codable {
     var version: Int
     var createdAt: Int64
-    var folders: [VaultFolder]
+    var folders: [ManifestFolder]
     var items: [ManifestItem]
+
+    struct ManifestFolder: Codable {
+        var id: String
+        var name: String
+        var colorIndex: Int
+        var createdAt: Int64
+        var hidden: Bool
+    }
 
     struct ManifestItem: Codable {
         var id: String

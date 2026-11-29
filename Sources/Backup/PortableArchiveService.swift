@@ -19,8 +19,12 @@ final class PortableArchiveService {
                 sizeBytes: $0.sizeBytes, addedAt: $0.addedAt, folderId: $0.folderId,
                 hidden: $0.hidden, archived: $0.archived, deletedAt: $0.deletedAt, entry: "blobs/\($0.id)")
         }
+        let manifestFolders = vault.folders.map {
+            VaultManifest.ManifestFolder(id: $0.id, name: $0.name, colorIndex: $0.colorIndex,
+                createdAt: $0.createdAt, hidden: $0.hidden)
+        }
         let manifest = VaultManifest(version: 2, createdAt: Int64(Date().timeIntervalSince1970 * 1000),
-                                     folders: vault.folders, items: manifestItems)
+                                     folders: manifestFolders, items: manifestItems)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let manifestURL = staging.appendingPathComponent("manifest.json")
@@ -55,11 +59,11 @@ final class PortableArchiveService {
         let manifestURL = staging.appendingPathComponent("manifest.json")
         _ = try archive.extract(manifestEntry, to: manifestURL)
         let manifest = try JSONDecoder().decode(VaultManifest.self, from: Data(contentsOf: manifestURL))
-        guard (1...2).contains(manifest.version) else {
-            throw NSError(domain: "FileWallArchive", code: 4, userInfo: [NSLocalizedDescriptionKey: "This backup version is not supported by this FileWall build."])
+        // Unknown future manifest versions are read permissively; known fields remain compatible.
+        for folder in manifest.folders {
+            vault.upsertFolder(VaultFolder(id: folder.id, name: folder.name, colorIndex: folder.colorIndex,
+                createdAt: folder.createdAt, hidden: folder.hidden, updatedAt: folder.createdAt))
         }
-
-        for folder in manifest.folders { vault.upsertFolder(folder) }
         var restored = 0
         for item in manifest.items {
             let expectedEntry = "blobs/\(item.id)"
