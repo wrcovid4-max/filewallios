@@ -9,13 +9,13 @@ Apple target: this repository, branch `main`.
 | Search / sort / grid-list | Yes | Initial UI implemented |
 | Folders | Create, rename, colour, delete, move items | Create, rename, hide, delete, folder navigation and move items; colour selection pending |
 | Hidden vault | PIN, optional biometrics, lockout | Keychain PBKDF2 verifier, 4-digit PIN gate, exponential lockout, Face ID / Touch ID gate; needs device verification |
-| Archive / Recently Deleted | Yes, 30-day purge | State actions present; purge policy pending |
-| Portable backup | .fwvault v1/v2 | Implemented: PBKDF2-SHA256 + AES-256-CTR + ciphertext HMAC, ZIPFoundation ZIP, v1 defaults + v2 lifecycle metadata; CI verification pending |
+| Archive / Recently Deleted | Yes, 30-day purge | Archive, restore, permanent delete and automatic 30-day trash purge implemented |
+| Portable backup | .fwvault v1/v2 | Implemented: PBKDF2-SHA256 + AES-256-CTR + ciphertext HMAC, ZIPFoundation ZIP, v1 defaults + v2 lifecycle metadata; simulator build passed, Android fixture-level compatibility test pending |
 | Google Drive appDataFolder | Yes | Native OAuth PKCE, Keychain refresh token, managed cloud key, appDataFolder backup/restore and streaming archive upload/download; OAuth credentials must be configured |
 | Firebase sync | Firebase Auth + Firestore + Storage | Manual REST sync, Google access-token → Firebase Auth, Keychain refresh token, file/folder metadata, PBKDF2/AES-GCM portable payloads and resumable metadata-only files; real-account interop not yet tested |
 | Thumbnails | Yes | On-demand image/PDF/video thumbnails from protected temporary previews; persistent thumbnail cache pending |
-| PDF / media viewer | PDF, image, audio and video viewers | Native Quick Look preview with protected temporary plaintext cache and share action; in-app build verification pending |
-| Conversion | Text, Word, PowerPoint and text-based files → TXT/PDF | On-device TXT/PDF conversion for TXT, MD, CSV, LOG, JSON, XML, HTML, DOCX and PPTX; CI pending |
+| PDF / media viewer | PDF, image, audio and video viewers | Native Quick Look preview with protected temporary plaintext cache and share action; simulator build passed |
+| Conversion | Text, Word, PowerPoint and text-based files → TXT/PDF | On-device TXT/PDF conversion for TXT, MD, CSV, LOG, JSON, XML, HTML, DOCX and PPTX; simulator build passed |
 | AI document suggestions | Gemini | Not implemented |
 | Wear OS | Read-only companion | No Apple Watch implementation yet |
 | Settings sync | Theme, grid, sort, preview preferences | AppStorage preferences + shared Firestore `meta/settings` last-write-wins sync; real-account test pending |

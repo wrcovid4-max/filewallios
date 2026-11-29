@@ -3,7 +3,8 @@
 Native SwiftUI implementation for iPhone and iPad.
 
 ## Toolchain
-- Xcode 27.2 stable (Swift 6.4 compiler; Swift 6 language mode)
+- Target toolchain: Xcode 27.2 stable / Swift 6.4 language mode
+- Current hosted CI runner: Xcode 26.6 / Swift 6.3.3; latest-toolchain CI validation is still pending
 - iOS/iPadOS 17 minimum deployment target
 - Xcode 27.3 beta is not the production baseline.
 
