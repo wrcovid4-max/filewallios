@@ -21,6 +21,8 @@ struct VaultHomeView: View {
     @State private var selectedFolderID: String?
     @State private var folderToRename: VaultFolder?
     @State private var showingRenameFolder = false
+    @State private var folderToDelete: VaultFolder?
+    @State private var showingDeleteFolder = false
     @State private var selectionMode = false
     @State private var selectedItemIDs: Set<String> = []
 
@@ -99,8 +101,8 @@ struct VaultHomeView: View {
                                 if folder.hidden && selectedFolderID == folder.id { selectedFolderID = nil }
                             }
                             Button("Delete Folder", systemImage: "trash", role: .destructive) {
-                                perform { try vault.deleteFolder(folder) }
-                                if selectedFolderID == folder.id { selectedFolderID = nil }
+                                folderToDelete = folder
+                                showingDeleteFolder = true
                             }
                         }
                     }
@@ -221,6 +223,16 @@ struct VaultHomeView: View {
         .sheet(isPresented: $showingBackup) { PortableBackupSheet().environment(vault) }
         .sheet(isPresented: $showingConvert) { ConvertView().environment(vault) }
         .sheet(isPresented: $showingSettings) { SettingsView() }
+        .confirmationDialog("Delete folder and its live files?", isPresented: $showingDeleteFolder, presenting: folderToDelete) { folder in
+            Button("Delete Folder", role: .destructive) {
+                perform { try vault.deleteFolder(folder) }
+                if selectedFolderID == folder.id { selectedFolderID = nil }
+                folderToDelete = nil
+            }
+            Button("Cancel", role: .cancel) { folderToDelete = nil }
+        } message: { _ in
+            Text("Live files in this folder will be permanently deleted. Archived and Recently Deleted files will be kept and moved to the root.")
+        }
         .sheet(item: $selectedItem) { item in FilePreviewSheet(item: item).environment(vault) }
         .alert("Rename folder", isPresented: $showingRenameFolder) {
             TextField("Folder name", text: $folderName)

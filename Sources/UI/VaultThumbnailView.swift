@@ -28,7 +28,7 @@ struct VaultThumbnailView: View {
             guard ["Images", "Videos", "PDFs"].contains(item.category) else { return }
             if item.category == "PDFs" && !showDocPreviews { return }
 
-            let cachedURL = thumbnailCacheURL
+            let cachedURL = vault.thumbnailCacheURL(for: item)
             if let cached = UIImage(contentsOfFile: cachedURL.path) {
                 thumbnail = cached
                 return
@@ -80,16 +80,6 @@ struct VaultThumbnailView: View {
                 // A cache failure must never block opening the original vault item.
             }
         }
-    }
-
-    private var thumbnailCacheURL: URL {
-        let digest = SHA256.hash(data: Data(item.id.utf8))
-            .prefix(12)
-            .map { String(format: "%02x", $0) }
-            .joined()
-        let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("FileWallThumbnails", isDirectory: true)
-        return directory.appendingPathComponent("\(digest)-\(item.modifiedAt).jpg")
     }
 
     private var placeholder: String {

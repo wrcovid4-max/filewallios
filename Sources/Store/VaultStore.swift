@@ -157,6 +157,15 @@ final class VaultStore {
     }
 
     func deleteFolder(_ folder: VaultFolder) throws {
+        let liveItems = items.filter {
+            $0.folderId == folder.id && $0.deletedAt == 0 && !$0.archived
+        }
+        for item in liveItems {
+            try? FileManager.default.removeItem(at: root.appendingPathComponent("blobs").appendingPathComponent(item.blobName))
+            removeThumbnailCache(for: item)
+        }
+        let liveIDs = Set(liveItems.map(\.id))
+        items.removeAll { liveIDs.contains($0.id) }
         for index in items.indices where items[index].folderId == folder.id {
             items[index].folderId = nil
             items[index].updatedAt = nowMillis
@@ -178,7 +187,22 @@ final class VaultStore {
     func deletePermanently(_ item: VaultItem) throws {
         items.removeAll { $0.id == item.id }
         try saveMetadata()
-        try FileManager.default.removeItem(at: root.appendingPathComponent("blobs").appendingPathComponent(item.blobName))
+        try? FileManager.default.removeItem(at: root.appendingPathComponent("blobs").appendingPathComponent(item.blobName))
+        removeThumbnailCache(for: item)
+    }
+
+    func thumbnailCacheURL(for item: VaultItem) -> URL {
+        let digest = SHA256.hash(data: Data(item.id.utf8))
+            .prefix(12)
+            .map { String(format: "%02x", $0) }
+            .joined()
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("FileWallThumbnails", isDirectory: true)
+            .appendingPathComponent("\(digest)-\(item.modifiedAt).jpg")
+    }
+
+    func removeThumbnailCache(for item: VaultItem) {
+        try? FileManager.default.removeItem(at: thumbnailCacheURL(for: item))
     }
 
     func makePreview(_ item: VaultItem) throws -> URL {
