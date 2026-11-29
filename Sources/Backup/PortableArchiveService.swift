@@ -12,6 +12,7 @@ final class PortableArchiveService {
         let manager = FileManager.default
         let staging = manager.temporaryDirectory.appendingPathComponent("FileWallExport-\(UUID().uuidString)", isDirectory: true)
         try manager.createDirectory(at: staging, withIntermediateDirectories: true)
+        try manager.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: staging.path)
         defer { try? manager.removeItem(at: staging) }
 
         let manifestItems = vault.items.map {
@@ -48,6 +49,7 @@ final class PortableArchiveService {
         let manager = FileManager.default
         let staging = manager.temporaryDirectory.appendingPathComponent("FileWallRestore-\(UUID().uuidString)", isDirectory: true)
         try manager.createDirectory(at: staging, withIntermediateDirectories: true)
+        try manager.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: staging.path)
         defer { try? manager.removeItem(at: staging) }
 
         let zipURL = staging.appendingPathComponent("verified.zip")

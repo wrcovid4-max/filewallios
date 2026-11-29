@@ -13,6 +13,7 @@ enum ChunkedVaultCipher {
         guard FileManager.default.createFile(atPath: destination.path, contents: magic) else {
             throw CocoaError(.fileWriteUnknown)
         }
+        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: destination.path)
         let output = try FileHandle(forWritingTo: destination)
         defer { try? output.close() }
         try output.seekToEnd()
@@ -33,6 +34,7 @@ enum ChunkedVaultCipher {
         guard FileManager.default.createFile(atPath: destination.path, contents: nil) else {
             throw CocoaError(.fileWriteUnknown)
         }
+        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: destination.path)
         let output = try FileHandle(forWritingTo: destination)
         defer { try? output.close() }
         while true {
