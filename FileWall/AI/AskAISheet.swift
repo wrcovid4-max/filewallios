@@ -135,7 +135,7 @@ struct AskAISheet: View {
                             if !turn.fromUser { Spacer() }
                         }
                     }
-                    if let page = lastPageMention, fileURL != nil, !sending {
+                    if !isVaultSummary, let page = lastPageMention, fileURL != nil, !sending {
                         Button("Open page \(page)") { openPage = page }
                             .buttonStyle(.borderedProminent)
                     }
