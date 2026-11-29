@@ -135,7 +135,7 @@ final class FirebaseCloudSync {
             }
         }
         for local in localFiles where !remoteIDs.contains(local.id) {
-            try await pushFile(local, uid: uid, token: token, passphrase: passphrase)
+            try await pushFile(local, vault: vault, uid: uid, token: token, passphrase: passphrase)
             uploaded += 1
             if passphrase == nil { metadataOnly += 1 }
         }
