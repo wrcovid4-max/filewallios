@@ -246,6 +246,19 @@ struct VaultHomeView: View {
         )) {
             Button("OK") { vault.clearError() }
         } message: { Text(vault.lastError ?? "") }
+        .onOpenURL { url in
+            guard url.scheme == "filewall" else { return }
+            switch url.host {
+            case "search":
+                let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "query" })?.value ?? ""
+                section = .unlocked
+                selectedFolderID = nil
+                search = query
+            case "convert": showingConvert = true
+            case "settings": showingSettings = true
+            default: break
+            }
+        }
     }
 
     @ViewBuilder private func itemCard(_ item: VaultItem) -> some View {
