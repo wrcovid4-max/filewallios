@@ -25,6 +25,9 @@ struct VaultGridView: View {
     @State private var searchText = ""
     @State private var categoryFilter: VaultCategory?
     @State private var density: GridDensity = .comfortable
+    @State private var sortField: VaultSortField = .dateAdded
+    @State private var sortAscending = false
+    @State private var listView = false
 
     // Import
     @State private var photoPicks: [PhotosPickerItem] = []
@@ -137,17 +140,45 @@ struct VaultGridView: View {
     // MARK: Sections
 
     private var foldersSection: some View {
-        LazyVGrid(columns: columns, spacing: 8) {
-            ForEach(rootFolders) { f in
-                NavigationLink {
-                    VaultGridView(side: side, folder: f, selection: selection)
-                } label: {
-                    FolderTile(folder: f, side: side)
+        Group {
+            if listView {
+                LazyVStack(spacing: 0) {
+                    ForEach(rootFolders) { f in
+                        NavigationLink {
+                            VaultGridView(side: side, folder: f, selection: selection)
+                        } label: {
+                            HStack(spacing: 12) {
+                                FolderTile(folder: f, side: side).frame(width: 60, height: 60)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(f.name).font(.body.weight(.medium)).lineLimit(1)
+                                    Text("\(f.liveItemCount) items").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                            }.padding(.vertical, 6)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button { folderRenameTarget = f; folderRenameText = f.name } label: { Label("Rename", systemImage: "pencil") }
+                            Button(role: .destructive) { folderDeleteTarget = f } label: { Label("Delete Folder", systemImage: "trash") }
+                        }
+                        Divider()
+                    }
                 }
-                .buttonStyle(.plain)
-                .contextMenu {
-                    Button { folderRenameTarget = f; folderRenameText = f.name } label: { Label("Rename", systemImage: "pencil") }
-                    Button(role: .destructive) { folderDeleteTarget = f } label: { Label("Delete Folder", systemImage: "trash") }
+            } else {
+                LazyVGrid(columns: columns, spacing: 8) {
+                    ForEach(rootFolders) { f in
+                        NavigationLink {
+                            VaultGridView(side: side, folder: f, selection: selection)
+                        } label: {
+                            FolderTile(folder: f, side: side)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button { folderRenameTarget = f; folderRenameText = f.name } label: { Label("Rename", systemImage: "pencil") }
+                            Button(role: .destructive) { folderDeleteTarget = f } label: { Label("Delete Folder", systemImage: "trash") }
+                        }
+                    }
                 }
             }
         }
@@ -156,10 +187,21 @@ struct VaultGridView: View {
     }
 
     private var filesSection: some View {
-        LazyVGrid(columns: columns, spacing: 8) {
-            ForEach(filteredItems) { item in
-                tile(for: item)
-                    .contextMenu { liveActions(for: item) }
+        Group {
+            if listView {
+                LazyVStack(spacing: 0) {
+                    ForEach(filteredItems) { item in
+                        listTile(for: item)
+                        Divider().padding(.leading, 76)
+                    }
+                }
+            } else {
+                LazyVGrid(columns: columns, spacing: 8) {
+                    ForEach(filteredItems) { item in
+                        tile(for: item)
+                            .contextMenu { liveActions(for: item) }
+                    }
+                }
             }
         }
         .padding(8)
@@ -199,6 +241,51 @@ struct VaultGridView: View {
             .hoverEffect(.highlight)
                 .buttonStyle(.plain)
         }
+    }
+
+    @ViewBuilder
+    private func listTile(for item: VaultFileSnapshot) -> some View {
+        let picked = selectedIDs.contains(item.id)
+        Group {
+            if isSelecting {
+                Button { toggleSelect(item.id) } label: { listRowContents(item) }
+            } else if let selection {
+                Button { selection.wrappedValue = item } label: { listRowContents(item) }
+            } else {
+                NavigationLink { ItemDetailView(item: item, side: side) } label: { listRowContents(item) }
+            }
+        }
+        .buttonStyle(.plain)
+        .draggable(VaultFileTransfer(item: item, side: side))
+        .hoverEffect(.highlight)
+        .contextMenu { liveActions(for: item) }
+        .overlay {
+            if isSelecting && picked {
+                RoundedRectangle(cornerRadius: 10).stroke(Color.accentColor, lineWidth: 2)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if isSelecting {
+                Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(picked ? Color.accentColor : Color.secondary)
+                    .padding(6)
+            }
+        }
+    }
+
+    private func listRowContents(_ item: VaultFileSnapshot) -> some View {
+        HStack(spacing: 12) {
+            FileTile(item: item, side: side).frame(width: 60, height: 60)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.name).font(.body.weight(.medium)).lineLimit(1)
+                Text(ByteCountFormatter.string(fromByteCount: item.byteSize, countStyle: .file))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 4)
+        }
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
     }
 
     private func toggleSelect(_ id: UUID) {
@@ -242,10 +329,19 @@ struct VaultGridView: View {
     private var filteredItems: [VaultFileSnapshot] {
         // Searching covers the whole vault, not just the folder on screen, so a file is always findable.
         let source = searchText.isEmpty ? items : allLive
-        return source.filter { item in
+        let filtered = source.filter { item in
             (categoryFilter == nil || item.category == categoryFilter)
                 && (searchText.isEmpty || item.name.localizedCaseInsensitiveContains(searchText))
         }
+        let ascending: (VaultFileSnapshot, VaultFileSnapshot) -> Bool = { lhs, rhs in
+            switch sortField {
+            case .dateAdded: return lhs.dateAdded < rhs.dateAdded
+            case .name: return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            case .size: return lhs.byteSize < rhs.byteSize
+            case .type: return lhs.category.rawValue < rhs.category.rawValue
+            }
+        }
+        return filtered.sorted { sortAscending ? ascending($0, $1) : ascending($1, $0) }
     }
 
     /// Folders always come from the side's root (used for the Move picker too).
@@ -300,9 +396,26 @@ struct VaultGridView: View {
                         Text(category.rawValue.capitalized).tag(VaultCategory?.some(category))
                     }
                 }
-                Picker("Layout", selection: $density) {
-                    ForEach(GridDensity.allCases, id: \.self) { d in
-                        Label(d.title, systemImage: d.symbol).tag(d)
+                Picker("Sort by", selection: $sortField) {
+                    ForEach(VaultSortField.allCases, id: \.self) { field in
+                        Text(field.title).tag(field)
+                    }
+                }
+                Button {
+                    sortAscending.toggle()
+                } label: {
+                    Label(sortAscending ? "Ascending" : "Descending",
+                          systemImage: sortAscending ? "arrow.up" : "arrow.down")
+                }
+                Picker("View", selection: $listView) {
+                    Text("Grid").tag(false)
+                    Text("List").tag(true)
+                }
+                if !listView {
+                    Picker("Grid size", selection: $density) {
+                        ForEach(GridDensity.allCases, id: \.self) { d in
+                            Label(d.title, systemImage: d.symbol).tag(d)
+                        }
                     }
                 }
             } label: {
@@ -462,6 +575,19 @@ struct VaultGridView: View {
                                                           folderID: folder?.id, side: side)
         }
         await load()
+    }
+}
+
+enum VaultSortField: String, CaseIterable, Hashable {
+    case dateAdded, name, size, type
+
+    var title: String {
+        switch self {
+        case .dateAdded: return "Date Added"
+        case .name: return "Name"
+        case .size: return "Size"
+        case .type: return "Type"
+        }
     }
 }
 
