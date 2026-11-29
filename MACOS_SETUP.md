@@ -1,189 +1,106 @@
 # FileWall — Mac setup & verification
 
-Everything in this project lives in this Git repo. Nothing is stored on your
-Mac that isn't here. If you wipe the machine, `git clone` restores 100% of it.
-So: **commit and push after every change** and you can always start over from a
-bare macOS install.
+This project is kept in Git. Use the existing development branch; do not create a second branch for routine parity work.
 
-- **Branch to use:** `claude/filewall-apple-platforms-bgnpui`
-- **Toolchain:** Xcode 14.2, Swift 5.7.2. Xcode 14.2 needs **macOS 12.5+**.
-- **What builds today:** the `FileWallKit` Swift package (crypto + storage) and
-  it is **fully unit-tested from the command line — no Xcode project, no
-  simulator needed.** That is the checkpoint below. The app/watch/widget targets
-  don't exist yet.
+- Branch: claude/filewall-apple-platforms-bgnpui
+- Toolchain: Xcode 14.2 / Swift 5.7.2 / iOS 16 / watchOS 9.
+- Host: macOS 12.5 or later (Xcode 14.2 requirement).
+- Targets now included: iOS/iPadOS app and watchOS companion app.
+- Packages: local FileWallKit plus the shared LanguageKit submodule.
 
----
+## 1. Clone the complete repository
 
-## Part 1 — Verify the foundation (10 minutes, do this first)
+The language selector is a Git submodule, so initialise it during clone:
 
-This proves the crypto and storage core compiles and passes its ~40 tests before
-we build any UI on top.
+    git clone --recurse-submodules https://github.com/wrcovid4-max/filewallios.git
+    cd filewallios
+    git checkout claude/filewall-apple-platforms-bgnpui
+    git submodule update --init --recursive
 
-### 1. Install the toolchain (once)
+If the repository is already cloned:
 
-- Install **Xcode 14.2** (from Apple's "More Downloads" page, or the App Store if
-  it still offers it). Open it once so it finishes installing components.
-- In Terminal, point the command-line tools at it and accept the license:
-  ```sh
-  sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-  sudo xcodebuild -license accept
-  swift --version      # should print Swift 5.7.2
-  ```
+    git submodule update --init --recursive
 
-### 2. Clone the repo and check out the branch
+## 2. Verify the crypto and storage foundation
 
-```sh
-git clone https://github.com/wrcovid4-max/filewallios.git
-cd filewallios
-git checkout claude/filewall-apple-platforms-bgnpui
-```
+Point the command-line tools at Xcode 14.2:
 
-### 3. Run the test suite
+    sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+    sudo xcodebuild -license accept
+    swift --version
 
-```sh
-cd FileWallKit
-swift test
-```
+Run the package tests:
 
-**Expected:** a build, then tests run and pass. You'll see the Secure-Enclave
-tests **skip** (they need a signed run on real hardware) — that is correct, not a
-failure:
+    cd FileWallKit
+    swift test
+    cd ..
 
-```
-Test Suite 'All tests' passed at ...
-     Executed NN tests, with 0 failures (0 unexpected) and 3 skipped ...
-```
+The Secure Enclave tests may skip on a simulator or a host without the required signing entitlements. The chunked-cipher, portable-archive, lifecycle and query tests should pass.
 
-The suites that must be **green**:
-- `ChunkedCipherTests` — chunk-boundary round-trips (0/1/1MiB-1/1MiB/1MiB+1),
-  tamper rejection, random access, file-streaming parity.
-- `PortableArchiveTests` — passphrase export/restore, cross-instance restore,
-  wrong-passphrase + tamper rejection, PBKDF2 determinism.
-- `VaultLifecycleTests` — delete/restore/archive/purge, storage accounting,
-  hidden isolation, 30-day retention.
-- `VaultQueryTests` — hidden unresolvable, trashed opt-in only, default = live.
+## 3. Open the Xcode project
 
-`VaultKeyStoreTests` skipping is expected on the command line.
+Open FileWall.xcodeproj at the repository root. The project now contains:
 
-### 4. If something fails
+- FileWall — iPhone and iPad app target, iOS 16.0 minimum.
+- FileWallWatch — Apple Watch companion target, watchOS 9.0 minimum, embedded in the iOS app.
+- FileWallKit — local crypto/storage package linked to both targets.
+- LanguageKit and LanguageKitUI — shared language selector packages linked to the iOS app.
+- App source files, App Intents source files, legacy .strings localizations, Info.plist and entitlements.
 
-The code was written without a compiler available, so the first real build may
-surface a small API-shape issue. If you hit one:
+The app target uses legacy .strings resources generated from the String Catalog so it remains compatible with Xcode 14.2. The .xcstrings source file is retained as the translation source but is not a build resource in this Xcode 14.2 project.
 
-- **Copy the exact error** (file, line, message) back to me and I'll fix it on
-  the branch. That's the fastest path — don't hand-patch unless you want to.
-- Common, low-risk suspects and their fixes are already noted in comments:
-  - `import CommonCrypto` not found → the modulemap ships with the toolchain;
-    make sure `xcode-select` points at Xcode 14.2, not the standalone CLT.
-  - Any CryptoKit signature mismatch → tell me the line.
-- When green, you don't need to do anything else in Part 1.
+## 4. Signing and capabilities
 
-### 5. Keep it in the cloud
+The checked-in entitlements use these identifiers:
 
-You won't have changed anything here, but as a habit:
+- App Group: group.com.filewall.shared
+- Keychain access group: $(AppIdentifierPrefix)com.filewall.shared
 
-```sh
-cd ..
-git status          # should be clean after a test run (build output is gitignored)
-```
+In Xcode, select the FileWall target → Signing & Capabilities. Choose your Apple Developer team and enable the matching App Groups and Keychain Sharing capabilities for the app. The identifiers must match the entitlements and FileWall/Services/AppEnvironment.swift.
 
----
+The Watch target must be signed by the same team. A simulator build can be used to catch source/build-setting errors before device signing is configured.
 
-## Part 2 — Create the app project (when we're ready for UI)
+## 5. Google and Firebase configuration
 
-> Do this **after** Part 1 is green. This is where the App Intents files
-> (`FileWall/AppIntents/*`) get compiled into a real app target so Shortcuts can
-> see them. Until then they're just source on disk.
+The iOS OAuth client ID and callback URL scheme are included in GoogleConfig.swift and FileWall/Info.plist. The iOS OAuth client must remain registered under the same Google Cloud project as Android so both apps share the same Drive appDataFolder.
 
-The repo currently has **loose Swift files** under `FileWall/`, not an Xcode
-project. We create the project once and add those files to it. The `.xcodeproj`
-then gets committed so it, too, survives a wipe.
+Firebase configuration points at the same FileWall project as Android. The Firebase rules and Storage rules remain the security boundary; do not treat the client-side identifiers as secrets.
 
-### 1. New project
+## 6. Build and run
 
-- Xcode → **File ▸ New ▸ Project… ▸ iOS ▸ App**.
-- Product Name: **FileWall**
-- Interface: **SwiftUI**, Language: **Swift**, Storage: **None** (we use Core
-  Data via FileWallKit, not the template's boilerplate).
-- Save it **inside the repo root** (`filewallios/`). Let it create
-  `filewallios/FileWall.xcodeproj`. When Xcode offers to create a Git repo,
-  **decline** — we already have one.
-- Set **Minimum Deployments ▸ iOS 16.0** in the target's General tab.
+- Select the FileWall scheme and an iOS 16+ simulator, then press ⌘B and ⌘R.
+- Select the FileWallWatch scheme with a watchOS 9+ simulator to build the companion separately.
+- To test the paired experience, run the iPhone and Watch simulators as a paired device set.
 
-### 2. Add FileWallKit as a local package
+The first real Xcode build is still required. This environment cannot run Xcode or sign Apple targets, so the generated project and source wiring have not been compiler-verified here. Fix any exact compiler diagnostics on this same branch.
 
-- **File ▸ Add Packages… ▸ Add Local…**, choose the `FileWallKit` folder in the
-  repo.
-- On the FileWall target ▸ **General ▸ Frameworks, Libraries** — confirm
-  `FileWallKit` is listed. Now `import FileWallKit` resolves.
+## 7. What is implemented vs. still outstanding
 
-### 3. Add the existing app source to the target
+| Area | Current state |
+|---|---|
+| Encrypted vault, chunked AES-GCM, Secure Enclave key wrapping | FileWallKit source and unit tests |
+| .fwvault portable archive | Cross-platform codec implemented; must stay byte-compatible with Android |
+| iOS/iPadOS vault UI, folders, hidden side, Archive, Recently Deleted | Source implemented |
+| Search, sorting, grid/list, density controls | Source implemented |
+| PDF/document preview, conversion, ZIP extraction, markup | Source implemented; device testing remains |
+| Ask AI, chat history, speech input | Source implemented; runtime/API testing remains |
+| Firebase cloud sync | Source implemented against Android's shared data model |
+| Google Drive backup/restore | Source implemented against shared .fwvault format |
+| Apple Watch viewfinder | Source and Xcode target wired; paired-device testing remains |
+| Android launcher shortcut parity | iOS App Intents exist; full quick-action/App Shortcuts coverage remains to verify |
+| Spotlight indexing and widgets | Not yet implemented |
+| Remaining App Intents beyond the current first slice | Not yet implemented |
+| Encrypted random-access video playback | Needs verification/implementation against Android streaming behaviour |
 
-- In Finder you already have `FileWall/AppIntents/*.swift` and
-  `FileWall/Services/*.swift`.
-- In Xcode, **right-click the FileWall group ▸ Add Files to "FileWall"…**, select
-  those files, and make sure **"Add to target: FileWall" is checked** (this is
-  the step that matters — App Intents must be in the app target).
-- Delete the template's placeholder `ContentView.swift` later when we add the
-  real UI; for now it can stay.
+## Platform differences that must not be faked
 
-### 4. Capabilities (Signing & Capabilities tab)
+- iOS cannot use Android's FLAG_SECURE; FileWall obscures the app switcher and screen recording and warns after a screenshot.
+- iOS apps cannot enumerate arbitrary removable USB/SD storage devices the way Android can. The iOS app should report its own storage and use the Files picker for external locations, not claim system-wide drive access.
+- The iOS hidden-vault gate uses Face ID/Touch ID with device-passcode fallback. Android's custom PIN screen is not copied as a fake iOS passcode.
+- The iOS and Android on-device encrypted blob formats differ by design. The portable .fwvault archive and Firebase sync protocol are the cross-platform interoperability contracts.
 
-Add these — they're referenced by the code and by `AppEnvironment.swift`:
+## Standing constraints
 
-- **App Groups** → create/enable `group.com.filewall.shared`. Update
-  `AppEnvironment.appGroupID` to match if you choose a different id.
-- **Keychain Sharing** → add group `com.filewall.shared`. Update
-  `AppEnvironment.keychainAccessGroup` to match.
-- **Info.plist** → add `ITSAppUsesNonExemptEncryption` = **NO**. Without this
-  every build stalls on export-compliance. (The app uses standard OS crypto and
-  qualifies for the exemption.)
-
-### 5. Build
-
-- Select an **iOS 16 Simulator** (or your registered device) and **⌘B**.
-- The App Intents shapes I flagged will surface here if any need the alternate
-  form. Three to watch (all documented in `FileWall/AppIntents/APP_INTENTS.md`):
-  1. `AppEntity.typeDisplayName` vs `typeDisplayRepresentation`.
-  2. `entities(matching:…sortedBy:…)` — `EntityQuerySort` vs `Sort`.
-  3. `AppShortcut.shortTitle` (only when we add `AppShortcutsProvider`).
-- Paste any error back to me; these are one-line declaration fixes.
-
-### 6. See the Shortcuts action
-
-Once it builds and runs once on the simulator/device:
-- Open **Shortcuts ▸ + ▸ search "FileWall"** → you'll see **Find Files in
-  FileWall** (from the `EntityPropertyQuery`) and **Find Files** (the explicit
-  intent). The action's filter rows match the diagram in `APP_INTENTS.md`.
-
-### 7. Commit the project
-
-```sh
-git add FileWall.xcodeproj FileWall
-git commit -m "Add Xcode app project and wire App Intents into the app target"
-git push
-```
-
----
-
-## Two standing constraints (from the project brief)
-
-- **visionOS can't be built** on Xcode 14.2 (SDK first shipped in 15.2). iOS,
-  iPadOS, watchOS only.
-- **App Store / TestFlight submission is closed** on this toolchain (Apple
-  requires Xcode 16 + iOS 18 SDK since April 2025). You can still develop, run on
-  your **registered devices**, and sideload. Moving to Xcode 16 later unblocks
-  submission without throwing any of this code away.
-
-## What's built so far (all on the branch)
-
-| Stage | Location | Status |
-|-------|----------|--------|
-| Chunked AES-GCM crypto | `FileWallKit/Sources/.../ChunkedCipher.swift` | code + tests |
-| Secure Enclave key wrap | `FileWallKit/Sources/.../VaultKeyStore.swift` | code (device test) |
-| Portable `.fwvault` archive | `FileWallKit/Sources/.../PortableArchive.swift` | code + tests |
-| Core Data lifecycle engine | `FileWallKit/Sources/.../VaultStore.swift` | code + tests |
-| App Intents (first slice) | `FileWall/AppIntents/*` | code (needs app target) |
-
-Not yet built: the SwiftUI app UI, watchOS app, widgets, Spotlight indexing,
-encrypted video playback, the remaining ~18 intents, and cloud/CloudKit backup.
+- Keep using Xcode 14.2 / Swift 5.7.2 / iOS 16 / watchOS 9 for this branch.
+- Do not introduce SwiftData, @Observable, Swift 6-only syntax, or dependencies that require a newer Xcode.
+- Xcode 14.2 cannot build visionOS and cannot produce App Store/TestFlight-submittable builds under Apple's current SDK requirement. Development and registered-device sideloading remain possible.
