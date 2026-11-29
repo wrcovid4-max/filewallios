@@ -101,3 +101,4 @@
 "Add your Gemini API key in FileWall Settings first." = "پہلے FileWall کی ترتیبات میں اپنی Gemini API کلید شامل کریں۔";
 "AI suggestions currently support text files and text-based PDFs." = "مصنوعی ذہانت کی تجاویز فی الحال متنی فائلوں اور متن والے PDF کے لیے دستیاب ہیں۔";
 "No selectable text was found in this PDF." = "اس PDF میں منتخب کیا جا سکنے والا متن نہیں ملا۔";
+"Allow Gemini for future documents" = "آئندہ دستاویزات کے لیے Gemini کی اجازت دیں";

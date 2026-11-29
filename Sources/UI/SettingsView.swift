@@ -9,6 +9,7 @@ struct SettingsView: View {
     @AppStorage("filewall.showDocPreviews") private var showDocPreviews = true
     @State private var geminiAPIKey = ""
     @State private var geminiKeyStatus = ""
+    @AppStorage("filewall.aiConsent") private var aiConsent = false
 
     var body: some View {
         NavigationStack {
@@ -29,6 +30,7 @@ struct SettingsView: View {
                     Toggle("Document previews", isOn: settingBinding($showDocPreviews))
                 }
                 Section("AI document suggestions") {
+                    Toggle("Allow Gemini for future documents", isOn: $aiConsent)
                     SecureField("Gemini API key", text: $geminiAPIKey)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()

@@ -101,3 +101,4 @@
 "Add your Gemini API key in FileWall Settings first." = "Add your Gemini API key in FileWall Settings first.";
 "AI suggestions currently support text files and text-based PDFs." = "AI suggestions currently support text files and text-based PDFs.";
 "No selectable text was found in this PDF." = "No selectable text was found in this PDF.";
+"Allow Gemini for future documents" = "Allow Gemini for future documents";
