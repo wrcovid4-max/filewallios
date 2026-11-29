@@ -39,6 +39,7 @@ enum PortableArchiveCipher {
         guard createStatus == kCCSuccess, let cryptor else { throw ArchiveError.cryptoFailure(createStatus) }
         defer { CCCryptorRelease(cryptor) }
 
+        if !FileManager.default.fileExists(atPath: destination.path) { FileManager.default.createFile(atPath: destination.path, contents: nil) }
         let output = try FileHandle(forWritingTo: destination)
         defer { try? output.close() }
         try output.truncate(atOffset: 0)
@@ -110,6 +111,7 @@ enum PortableArchiveCipher {
 
         var mac = CCHmacContext()
         keys.mac.withUnsafeBytes { CCHmacInit(&mac, CCHmacAlgorithm(kCCHmacAlgSHA256), $0.baseAddress, keys.mac.count) }
+        if !FileManager.default.fileExists(atPath: zip.path) { FileManager.default.createFile(atPath: zip.path, contents: nil) }
         let output = try FileHandle(forWritingTo: zip)
         defer { try? output.close() }
         try output.truncate(atOffset: 0)

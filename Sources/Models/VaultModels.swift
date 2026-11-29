@@ -60,5 +60,30 @@ struct VaultManifest: Codable {
         var archived: Bool
         var deletedAt: Int64
         var entry: String
+
+        enum CodingKeys: String, CodingKey {
+            case id, name, mimeType, sizeBytes, addedAt, folderId, hidden, archived, deletedAt, entry
+        }
+
+        init(id: String, name: String, mimeType: String, sizeBytes: Int64, addedAt: Int64,
+             folderId: String?, hidden: Bool, archived: Bool, deletedAt: Int64, entry: String) {
+            self.id = id; self.name = name; self.mimeType = mimeType; self.sizeBytes = sizeBytes
+            self.addedAt = addedAt; self.folderId = folderId; self.hidden = hidden
+            self.archived = archived; self.deletedAt = deletedAt; self.entry = entry
+        }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            id = try values.decode(String.self, forKey: .id)
+            name = try values.decode(String.self, forKey: .name)
+            mimeType = try values.decode(String.self, forKey: .mimeType)
+            sizeBytes = try values.decode(Int64.self, forKey: .sizeBytes)
+            addedAt = try values.decode(Int64.self, forKey: .addedAt)
+            folderId = try values.decodeIfPresent(String.self, forKey: .folderId)
+            hidden = try values.decodeIfPresent(Bool.self, forKey: .hidden) ?? false
+            archived = try values.decodeIfPresent(Bool.self, forKey: .archived) ?? false
+            deletedAt = try values.decodeIfPresent(Int64.self, forKey: .deletedAt) ?? 0
+            entry = try values.decode(String.self, forKey: .entry)
+        }
     }
 }
