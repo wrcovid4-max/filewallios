@@ -278,20 +278,19 @@ final class GoogleDriveBackup: NSObject, ASWebAuthenticationPresentationContextP
         body.append(data)
         body.append(Data("\r\n--\(boundary)--".utf8))
 
-        let url: URL
-        var request = URLRequest()
-        if let existing {
-            url = URL(string: "https://www.googleapis.com/upload/drive/v3/files/\(existing.id)?uploadType=media&fields=id")!
+        let endpoint = existing.map {
+            "https://www.googleapis.com/upload/drive/v3/files/\($0.id)?uploadType=media&fields=id"
+        } ?? "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id"
+        var request = URLRequest(url: URL(string: endpoint)!)
+        if existing != nil {
             request.httpMethod = "PATCH"
             request.httpBody = data
             request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
         } else {
-            url = URL(string: "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id")!
             request.httpMethod = "POST"
             request.httpBody = body
             request.setValue("multipart/related; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         }
-        request.url = url
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let (responseData, response) = try await session.data(for: request)
         try check(response, data: responseData)
