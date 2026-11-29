@@ -107,8 +107,20 @@ final class FirebaseCloudSync {
         }
 
         let localFiles = vault.items
+        let pendingTombstones = vault.fileTombstones
+        let tombstonesByID = Dictionary(uniqueKeysWithValues: pendingTombstones.map { ($0.id, $0) })
         let remoteIDs = Set(remoteFiles.map(\.item.id))
         for remote in remoteFiles {
+            if let tombstone = tombstonesByID[remote.item.id] {
+                if tombstone.modifiedAt >= remote.updatedAt {
+                    try await pushFile(tombstone, vault: vault, uid: uid, token: token, passphrase: nil)
+                    uploaded += 1
+                    try vault.clearFileTombstone(tombstone.id)
+                    continue
+                } else {
+                    try vault.clearFileTombstone(tombstone.id)
+                }
+            }
             let local = localFiles.first(where: { $0.id == remote.item.id })
             if let local, local.modifiedAt > remote.updatedAt {
                 try await pushFile(local, vault: vault, uid: uid, token: token, passphrase: passphrase)
@@ -142,6 +154,12 @@ final class FirebaseCloudSync {
             try await pushFile(local, vault: vault, uid: uid, token: token, passphrase: passphrase)
             uploaded += 1
             if passphrase == nil { metadataOnly += 1 }
+        }
+
+        for tombstone in pendingTombstones where !remoteIDs.contains(tombstone.id) {
+            try await pushFile(tombstone, vault: vault, uid: uid, token: token, passphrase: nil)
+            uploaded += 1
+            try vault.clearFileTombstone(tombstone.id)
         }
         try await syncSettings(uid: uid, token: token)
         return SyncResult(uploaded: uploaded, downloaded: downloaded, metadataOnly: metadataOnly)

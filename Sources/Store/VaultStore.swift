@@ -36,6 +36,14 @@ final class VaultStore {
     func report(_ error: Error) { lastError = error.localizedDescription }
     func upsertFolder(_ folder: VaultFolder) {
         if folder.isDeleted {
+            let liveItems = items.filter { $0.folderId == folder.id && $0.deletedAt == 0 && !$0.archived }
+            for item in liveItems {
+                recordFileTombstone(item)
+                try? FileManager.default.removeItem(at: root.appendingPathComponent("blobs").appendingPathComponent(item.blobName))
+                removeThumbnailCache(for: item)
+            }
+            let liveIDs = Set(liveItems.map(\.id))
+            items.removeAll { liveIDs.contains($0.id) }
             for index in items.indices where items[index].folderId == folder.id {
                 items[index].folderId = nil
                 items[index].updatedAt = nowMillis
@@ -44,6 +52,14 @@ final class VaultStore {
         if let index = folders.firstIndex(where: { $0.id == folder.id }) { folders[index] = folder }
         else { folders.append(folder) }
         do { try saveMetadata() } catch { report(error) }
+    }
+
+    private func recordFileTombstone(_ item: VaultItem) {
+        var tombstone = item
+        tombstone.deletedAt = nowMillis
+        tombstone.updatedAt = nowMillis
+        fileTombstones.removeAll { $0.id == item.id }
+        fileTombstones.append(tombstone)
     }
 
     func importPlaintext(_ manifestItem: VaultManifest.ManifestItem, from source: URL) throws {
@@ -242,7 +258,9 @@ final class VaultStore {
         let expired = items.filter { $0.deletedAt > 0 && $0.deletedAt < cutoff }
         guard !expired.isEmpty else { return }
         for item in expired {
+            recordFileTombstone(item)
             try? FileManager.default.removeItem(at: root.appendingPathComponent("blobs").appendingPathComponent(item.blobName))
+            removeThumbnailCache(for: item)
         }
         let ids = Set(expired.map(\.id))
         items.removeAll { ids.contains($0.id) }
