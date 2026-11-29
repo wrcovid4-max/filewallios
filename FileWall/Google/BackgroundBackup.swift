@@ -31,7 +31,7 @@ enum BackgroundBackup {
 
     /// Ask the system to run a backup later. Call after a successful sign-in and
     /// after each run.
-    static func schedule(after interval: TimeInterval = 6 * 60 * 60) {
+    static func schedule(after interval: TimeInterval = 24 * 60 * 60) {
         let request = BGProcessingTaskRequest(identifier: taskIdentifier)
         request.requiresExternalPower = false
         request.requiresNetworkConnectivity = true
@@ -62,7 +62,7 @@ enum BackgroundBackup {
     // now; on macOS the user runs backups manually (a future macOS build could
     // use NSBackgroundActivityScheduler). No-ops keep call sites cross-platform.
     static func registerHandler() {}
-    static func schedule(after interval: TimeInterval = 6 * 60 * 60) {}
+    static func schedule(after interval: TimeInterval = 24 * 60 * 60) {}
     static func cancel() {}
 #endif
 }
