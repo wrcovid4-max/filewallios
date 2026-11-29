@@ -12,7 +12,7 @@ Apple target: this repository, branch `main`.
 | Archive / Recently Deleted | Yes, 30-day purge | State actions present; purge policy pending |
 | Portable backup | .fwvault v1/v2 | Implemented: PBKDF2-SHA256 + AES-256-CTR + ciphertext HMAC, ZIPFoundation ZIP, v1 defaults + v2 lifecycle metadata; CI verification pending |
 | Google Drive appDataFolder | Yes | Native OAuth PKCE, Keychain refresh token, managed cloud key, appDataFolder backup/restore and streaming archive upload/download; OAuth credentials must be configured |
-| Firebase sync | Yes | Not implemented |
+| Firebase sync | Firebase Auth + Firestore + Storage | Manual REST sync, Google ID-token → Firebase Auth, Keychain refresh token, Firestore file/folder metadata, PBKDF2/AES-GCM portable file payloads; CI pending and real-account interop not yet tested |
 | PDF / media viewer | PDF, image, audio and video viewers | Native Quick Look preview with protected temporary plaintext cache and share action; in-app build verification pending |
 | Conversion | Yes | Not implemented |
 | AI document suggestions | Gemini | Not implemented |
