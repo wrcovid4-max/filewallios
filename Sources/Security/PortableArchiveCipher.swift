@@ -55,9 +55,10 @@ enum PortableArchiveCipher {
         while let chunk = try input.read(upToCount: bufferSize), !chunk.isEmpty {
             var encrypted = Data(count: chunk.count + kCCBlockSizeAES128)
             var moved = 0
+            let encryptedCapacity = encrypted.count
             let status = chunk.withUnsafeBytes { src in
                 encrypted.withUnsafeMutableBytes { dst in
-                    CCCryptorUpdate(cryptor, src.baseAddress, chunk.count, dst.baseAddress, encrypted.count, &moved)
+                    CCCryptorUpdate(cryptor, src.baseAddress, chunk.count, dst.baseAddress, encryptedCapacity, &moved)
                 }
             }
             guard status == kCCSuccess else { throw ArchiveError.cryptoFailure(status) }
@@ -67,7 +68,8 @@ enum PortableArchiveCipher {
         }
         var final = Data(count: kCCBlockSizeAES128)
         var finalCount = 0
-        let finalStatus = final.withUnsafeMutableBytes { CCCryptorFinal(cryptor, $0.baseAddress, final.count, &finalCount) }
+        let finalCapacity = final.count
+        let finalStatus = final.withUnsafeMutableBytes { CCCryptorFinal(cryptor, $0.baseAddress, finalCapacity, &finalCount) }
         guard finalStatus == kCCSuccess else { throw ArchiveError.cryptoFailure(finalStatus) }
         if finalCount > 0 {
             final.count = finalCount
@@ -120,9 +122,10 @@ enum PortableArchiveCipher {
                 encrypted.withUnsafeBytes { CCHmacUpdate(&mac, $0.baseAddress, encrypted.count) }
                 var clear = Data(count: encrypted.count + kCCBlockSizeAES128)
                 var moved = 0
+                let clearCapacity = clear.count
                 let status = encrypted.withUnsafeBytes { src in
                     clear.withUnsafeMutableBytes { dst in
-                        CCCryptorUpdate(cryptor, src.baseAddress, encrypted.count, dst.baseAddress, clear.count, &moved)
+                        CCCryptorUpdate(cryptor, src.baseAddress, encrypted.count, dst.baseAddress, clearCapacity, &moved)
                     }
                 }
                 guard status == kCCSuccess else { throw ArchiveError.cryptoFailure(status) }
@@ -131,7 +134,8 @@ enum PortableArchiveCipher {
             }
             var final = Data(count: kCCBlockSizeAES128)
             var finalCount = 0
-            let finalStatus = final.withUnsafeMutableBytes { CCCryptorFinal(cryptor, $0.baseAddress, final.count, &finalCount) }
+            let finalCapacity = final.count
+            let finalStatus = final.withUnsafeMutableBytes { CCCryptorFinal(cryptor, $0.baseAddress, finalCapacity, &finalCount) }
             guard finalStatus == kCCSuccess else { throw ArchiveError.cryptoFailure(finalStatus) }
             if finalCount > 0 { final.count = finalCount; try output.write(contentsOf: final) }
             let expected = try input.read(upToCount: macLength) ?? Data()
