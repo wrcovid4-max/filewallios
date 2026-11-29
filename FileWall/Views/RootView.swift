@@ -31,7 +31,7 @@ struct RootView: View {
             .preferredColorScheme(appearance.colorScheme)
             .languageSelection()
             .overlay { screenObscuringOverlay }
-            .onReceive(NotificationCenter.default.publisher(for: VaultStore.didMutateNotification)) { _ in
+             .onReceive(NotificationCenter.default.publisher(for: VaultStore.didMutateNotification).receive(on: DispatchQueue.main)) { _ in
                 SyncCoordinator.shared.scheduleMutationSync()
             }
             .onChange(of: scenePhase) { phase in
