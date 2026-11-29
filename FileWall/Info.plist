@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleDisplayName</key><string>FileWall</string>
+    <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+    <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+    <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+    <key>GoogleOAuthClientID</key><string>331932361656-40gb7jj90e235nfib3d5j4l8caun7o2q.apps.googleusercontent.com</string>
+    <key>CFBundleURLTypes</key>
+    <array><dict><key>CFBundleURLSchemes</key><array><string>com.googleusercontent.apps.331932361656-40gb7jj90e235nfib3d5j4l8caun7o2q</string></array></dict></array>
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
+    <key>NSFaceIDUsageDescription</key><string>Use Face ID to unlock your hidden FileWall vault.</string>
+    <key>NSPhotoLibraryUsageDescription</key><string>Choose photos and videos to encrypt into FileWall.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key><string>Save exported files to your photo library when requested.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Use the microphone to dictate questions to Ask AI.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>Convert your spoken questions into text for Ask AI.</string>
+    <key>BGTaskSchedulerPermittedIdentifiers</key><array><string>com.filewall.autobackup</string></array>
+    <key>UIBackgroundModes</key><array><string>processing</string></array>
+    <key>UIApplicationSupportsIndirectInputEvents</key><true/>
+    <key>UILaunchScreen</key><dict/>
+    <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+    <key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+</dict>
+</plist>
