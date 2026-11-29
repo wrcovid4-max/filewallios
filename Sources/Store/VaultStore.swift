@@ -30,6 +30,28 @@ final class VaultStore {
     var deletedItems: [VaultItem] { items.filter { $0.deletedAt > 0 } }
 
     func report(_ error: Error) { lastError = error.localizedDescription }
+    func upsertFolder(_ folder: VaultFolder) {
+        if let index = folders.firstIndex(where: { $0.id == folder.id }) { folders[index] = folder }
+        else { folders.append(folder) }
+        do { try saveMetadata() } catch { report(error) }
+    }
+
+    func importPlaintext(_ manifestItem: VaultManifest.ManifestItem, from source: URL) throws {
+        guard let key else { throw VaultCipherError.invalidFormat }
+        let id = UUID().uuidString.lowercased()
+        let blobName = id + ".fw"
+        let blob = root.appendingPathComponent("blobs").appendingPathComponent(blobName)
+        try ChunkedVaultCipher.encrypt(source: source, destination: blob, key: key)
+        let item = VaultItem(id: id, name: manifestItem.name, mimeType: manifestItem.mimeType,
+            sizeBytes: manifestItem.sizeBytes, addedAt: manifestItem.addedAt, folderId: manifestItem.folderId,
+            hidden: manifestItem.hidden, archived: manifestItem.archived, deletedAt: manifestItem.deletedAt,
+            blobName: blobName)
+        items.append(item)
+        do { try saveMetadata() } catch {
+            try? FileManager.default.removeItem(at: blob)
+            throw error
+        }
+    }
     func clearError() { lastError = nil }
 
     func importFile(_ url: URL) throws {
