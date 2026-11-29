@@ -17,6 +17,9 @@ struct ConvertView: View {
     private var isPDF: Bool { sourceURL.pathExtension.lowercased() == "pdf" }
     private var isDOCX: Bool { sourceURL.pathExtension.lowercased() == "docx" }
     private var isPPTX: Bool { sourceURL.pathExtension.lowercased() == "pptx" }
+    private var isTextSource: Bool {
+        ["txt", "md", "csv", "log", "json", "xml", "html", "htm"].contains(sourceURL.pathExtension.lowercased())
+    }
 
     var body: some View {
         NavigationView {
@@ -30,9 +33,12 @@ struct ConvertView: View {
                     } else if isPPTX {
                         Button("Extract text (.txt)") { run(textFromPPTX) }
                         Button("Make a PDF") { run(pdfFromText) }
-                    } else {
+                    } else if isTextSource {
                         Button("Make a PDF") { run(pdfFromText) }
                         Button("Clean up text (.txt)") { run(cleanText) }
+                    } else {
+                        Text("This format is not supported yet. FileWall can convert PDF, Word, PowerPoint and text-based files.")
+                            .foregroundStyle(.secondary)
                     }
                 }
                 if !outputs.isEmpty {
@@ -67,9 +73,9 @@ struct ConvertView: View {
                 do {
                     _ = try await VaultService.shared.importData(data, name: output.lastPathComponent,
                                                                  mimeType: mime, folderID: folderID, side: side)
-                    message = "Saved \\(output.lastPathComponent) to FileWall. You can also share the copy below."
+                    message = "Saved \(output.lastPathComponent) to FileWall. You can also share the copy below."
                 } catch {
-                    message = "The conversion finished, but saving it to FileWall failed: \\(error.localizedDescription)"
+                    message = "The conversion finished, but saving it to FileWall failed: \(error.localizedDescription)"
                 }
             }
         } catch {

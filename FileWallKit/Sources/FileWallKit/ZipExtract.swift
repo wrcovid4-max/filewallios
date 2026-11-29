@@ -30,25 +30,26 @@ public enum ZipExtract {
     }
 
 
-    /// Plain text from a PowerPoint .pptx file, preserving slide and paragraph order.
+
+    /// Plain text from a PowerPoint .pptx file, preserving slide order.
     public static func pptxText(_ data: Data) throws -> String {
         let reader = try ZipReader(data: data)
         let slides = reader.entries
-            .filter { $0.name.range(of: #"^ppt/slides/slide\\d+\\.xml$"#, options: .regularExpression) != nil }
+            .filter { $0.name.range(of: #"^ppt/slides/slide\d+\.xml$"#, options: .regularExpression) != nil }
             .sorted {
-                let lhs = Int($0.name.split(separator: "slide").last?.split(separator: ".").first ?? "") ?? 0
-                let rhs = Int($1.name.split(separator: "slide").last?.split(separator: ".").first ?? "") ?? 0
+                let lhs = Int($0.name.replacingOccurrences(of: #"[^0-9]"#, with: "", options: .regularExpression)) ?? 0
+                let rhs = Int($1.name.replacingOccurrences(of: #"[^0-9]"#, with: "", options: .regularExpression)) ?? 0
                 return lhs < rhs
             }
-        let run = try NSRegularExpression(pattern: "<a:t(?:\\\\s[^>]*)?>([^<]*)</a:t>")
+        let run = try NSRegularExpression(pattern: "<a:t(?:\\s[^>]*)?>([^<]*)</a:t>")
         return slides.enumerated().map { index, slide in
             let xml = (try? reader.data(for: slide)).map { String(decoding: $0, as: UTF8.self) } ?? ""
             let ns = xml as NSString
             let text = run.matches(in: xml, range: NSRange(location: 0, length: ns.length))
                 .map { ns.substring(with: $0.range(at: 1)) }
                 .joined(separator: " ")
-            return "Slide \\(index + 1)\\n" + unescape(text)
-        }.joined(separator: "\\n\\n")
+            return "Slide \(index + 1)\n" + unescape(text)
+        }.joined(separator: "\n\n")
     }
 
     private static func unescape(_ s: String) -> String {
