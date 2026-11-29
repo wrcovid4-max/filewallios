@@ -14,7 +14,7 @@ Apple target: this repository, branch `main`.
 | Google Drive appDataFolder | Yes | Native OAuth PKCE, Keychain refresh token, managed cloud key, appDataFolder backup/restore and streaming archive upload/download; OAuth credentials must be configured |
 | Firebase sync | Firebase Auth + Firestore + Storage | Manual REST sync, Google ID-token → Firebase Auth, Keychain refresh token, Firestore file/folder metadata, PBKDF2/AES-GCM portable file payloads; CI pending and real-account interop not yet tested |
 | PDF / media viewer | PDF, image, audio and video viewers | Native Quick Look preview with protected temporary plaintext cache and share action; in-app build verification pending |
-| Conversion | Yes | Not implemented |
+| Conversion | Text, Word, PowerPoint and text-based files → TXT/PDF | On-device TXT/PDF conversion for TXT, MD, CSV, LOG, JSON, XML, HTML, DOCX and PPTX; CI pending |
 | AI document suggestions | Gemini | Not implemented |
 | Wear OS | Read-only companion | No Apple Watch implementation yet |
 | App Intents / shortcuts | Android launcher shortcuts | Not implemented |

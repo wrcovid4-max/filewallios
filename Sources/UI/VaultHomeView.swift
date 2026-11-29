@@ -14,6 +14,7 @@ struct VaultHomeView: View {
     @State private var showingImporter = false
     @State private var showingFolder = false
     @State private var showingBackup = false
+    @State private var showingConvert = false
     @State private var selectedItem: VaultItem?
     @State private var folderName = ""
 
@@ -111,11 +112,13 @@ struct VaultHomeView: View {
                         Button("New Folder", systemImage: "folder.badge.plus") { showingFolder = true }
                         Button("Import Files", systemImage: "square.and.arrow.down") { showingImporter = true }
                         Button("Backup & Restore", systemImage: "externaldrive.badge.timemachine") { showingBackup = true }
+                        Button("Convert", systemImage: "doc.badge.gearshape") { showingConvert = true }
                     } label: { Image(systemName: "plus") }
                 }
             }
         }
         .sheet(isPresented: $showingBackup) { PortableBackupSheet().environment(vault) }
+        .sheet(isPresented: $showingConvert) { ConvertView().environment(vault) }
         .sheet(item: $selectedItem) { item in FilePreviewSheet(item: item).environment(vault) }
         .sheet(isPresented: $showingHiddenGate, onDismiss: {
             if !hiddenSecurity.isUnlocked { section = .unlocked }
