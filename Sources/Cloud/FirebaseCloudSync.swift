@@ -163,7 +163,7 @@ final class FirebaseCloudSync {
             "id": stringField(folder.id), "ownerUid": stringField(uid), "name": stringField(folder.name),
             "parentId": nullField(), "path": stringField("/" + folder.name),
             "colorIndex": integerField(Int64(folder.colorIndex)), "hidden": booleanField(folder.hidden),
-            "deletedAt": integerField(0), "createdAt": integerField(folder.createdAt),
+            "deletedAt": integerField(folder.deletedAt ?? 0), "createdAt": integerField(folder.createdAt),
             "updatedAt": integerField(folder.modifiedAt)
         ]
         try await patchDocument("folders", id: folder.id, uid: uid, fields: fields, token: token)
@@ -343,8 +343,10 @@ final class FirebaseCloudSync {
         let fields = document["fields"] as? [String: Any] ?? [:]
         guard let id = stringValue(fields, "id"), let name = stringValue(fields, "name") else { return nil }
         let updated = intValue(fields, "updatedAt")
+        let deletedAt = intValue(fields, "deletedAt")
         let folder = VaultFolder(id: id, name: name, colorIndex: Int(intValue(fields, "colorIndex")),
-            createdAt: intValue(fields, "createdAt"), hidden: boolValue(fields, "hidden"), updatedAt: updated)
+            createdAt: intValue(fields, "createdAt"), hidden: boolValue(fields, "hidden"),
+            deletedAt: deletedAt, updatedAt: updated)
         return RemoteFolder(folder: folder, updatedAt: updated)
     }
 
