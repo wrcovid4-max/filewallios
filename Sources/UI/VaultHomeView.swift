@@ -276,14 +276,12 @@ struct VaultHomeView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            itemMenu(item)
-        }
-        if selectionMode {
-            Image(systemName: selectedItemIDs.contains(item.id) ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(selectedItemIDs.contains(item.id) ? Color.accentColor : Color.secondary)
-        } else {
-            itemMenu(item)
-        }
+            if selectionMode {
+                Image(systemName: selectedItemIDs.contains(item.id) ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(selectedItemIDs.contains(item.id) ? Color.accentColor : Color.secondary)
+            } else {
+                itemMenu(item)
+            }
         }
         .contentShape(Rectangle())
         .onTapGesture {
