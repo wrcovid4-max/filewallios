@@ -183,8 +183,9 @@ struct VaultHomeView: View {
 
     @ViewBuilder private func itemCard(_ item: VaultItem) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: symbol(for: item)).font(.system(size: 34)).frame(maxWidth: .infinity, minHeight: 95)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+            VaultThumbnailView(item: item)
+                .frame(maxWidth: .infinity, minHeight: 95, maxHeight: 95)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
             Text(item.name).font(.headline).lineLimit(2)
             Text(ByteCountFormatter.string(fromByteCount: item.sizeBytes, countStyle: .file))
                 .font(.caption).foregroundStyle(.secondary)
