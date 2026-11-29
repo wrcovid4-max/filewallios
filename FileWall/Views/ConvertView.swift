@@ -1,11 +1,14 @@
 import FileWallKit
 import SwiftUI
 import PDFKit
+import UniformTypeIdentifiers
 
 /// Converts text and PDF files on the device, free, with no internet. Results are shared
 /// through the iPad's share sheet, so they can be saved to Files or sent anywhere.
 struct ConvertView: View {
     let sourceURL: URL
+    let folderID: UUID?
+    let side: VaultSideSelector
 
     @Environment(\.dismiss) private var dismiss
     @State private var outputs: [URL] = []
@@ -13,6 +16,7 @@ struct ConvertView: View {
 
     private var isPDF: Bool { sourceURL.pathExtension.lowercased() == "pdf" }
     private var isDOCX: Bool { sourceURL.pathExtension.lowercased() == "docx" }
+    private var isPPTX: Bool { sourceURL.pathExtension.lowercased() == "pptx" }
 
     var body: some View {
         NavigationView {
@@ -22,6 +26,9 @@ struct ConvertView: View {
                         Button("Extract text (.txt)") { run(textFromPDF) }
                     } else if isDOCX {
                         Button("Extract text (.txt)") { run(textFromDOCX) }
+                        Button("Make a PDF") { run(pdfFromText) }
+                    } else if isPPTX {
+                        Button("Extract text (.txt)") { run(textFromPPTX) }
                         Button("Make a PDF") { run(pdfFromText) }
                     } else {
                         Button("Make a PDF") { run(pdfFromText) }
@@ -52,7 +59,19 @@ struct ConvertView: View {
     private func run(_ work: (URL) throws -> URL) {
         do {
             outputs.insert(try work(sourceURL), at: 0)
-            message = "Done. Tap a file above to save or send it."
+            message = "Converting… saving a copy to the same vault folder."
+            let output = outputs[0]
+            let mime = UTType(filenameExtension: output.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+            let data = try Data(contentsOf: output)
+            Task {
+                do {
+                    _ = try await VaultService.shared.importData(data, name: output.lastPathComponent,
+                                                                 mimeType: mime, folderID: folderID, side: side)
+                    message = "Saved \\(output.lastPathComponent) to FileWall. You can also share the copy below."
+                } catch {
+                    message = "The conversion finished, but saving it to FileWall failed: \\(error.localizedDescription)"
+                }
+            }
         } catch {
             message = "Could not convert this file: \(error.localizedDescription)"
         }
@@ -72,8 +91,18 @@ struct ConvertView: View {
         return out
     }
 
+    private func textFromPPTX(_ url: URL) throws -> URL {
+        let text = try ZipExtract.pptxText(Data(contentsOf: url))
+        let out = tempURL(ext: "txt")
+        try text.write(to: out, atomically: true, encoding: .utf8)
+        return out
+    }
+
     private func pdfFromText(_ url: URL) throws -> URL {
-        let text = isDOCX ? try ZipExtract.docxText(Data(contentsOf: url)) : try readText(url)
+        let text: String
+        if isDOCX { text = try ZipExtract.docxText(Data(contentsOf: url)) }
+        else if isPPTX { text = try ZipExtract.pptxText(Data(contentsOf: url)) }
+        else { text = try readText(url) }
         let out = tempURL(ext: "pdf")
         let page = CGRect(x: 0, y: 0, width: 612, height: 792)
         let body = page.insetBy(dx: 48, dy: 56)

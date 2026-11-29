@@ -86,7 +86,7 @@ struct ItemDetailView: View {
         .fileImporter(isPresented: $showFolderPicker, allowedContentTypes: [.folder]) { result in
             if case .success(let folder) = result { Task { await saveToFolder(folder) } }
         }
-        .sheet(isPresented: $showConvert) { if let previewURL { ConvertView(sourceURL: previewURL) } }
+        .sheet(isPresented: $showConvert) { if let previewURL { ConvertView(sourceURL: previewURL, folderID: item.folderID, side: side) } }
         .alert(unzipResult ?? "", isPresented: Binding(get: { unzipResult != nil }, set: { if !$0 { unzipResult = nil } })) {
             Button("OK", role: .cancel) {}
         }

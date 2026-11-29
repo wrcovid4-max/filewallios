@@ -29,6 +29,28 @@ public enum ZipExtract {
         return unescape(lines.joined(separator: "\n"))
     }
 
+
+    /// Plain text from a PowerPoint .pptx file, preserving slide and paragraph order.
+    public static func pptxText(_ data: Data) throws -> String {
+        let reader = try ZipReader(data: data)
+        let slides = reader.entries
+            .filter { $0.name.range(of: #"^ppt/slides/slide\\d+\\.xml$"#, options: .regularExpression) != nil }
+            .sorted {
+                let lhs = Int($0.name.split(separator: "slide").last?.split(separator: ".").first ?? "") ?? 0
+                let rhs = Int($1.name.split(separator: "slide").last?.split(separator: ".").first ?? "") ?? 0
+                return lhs < rhs
+            }
+        let run = try NSRegularExpression(pattern: "<a:t(?:\\\\s[^>]*)?>([^<]*)</a:t>")
+        return slides.enumerated().map { index, slide in
+            let xml = (try? reader.data(for: slide)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            let ns = xml as NSString
+            let text = run.matches(in: xml, range: NSRange(location: 0, length: ns.length))
+                .map { ns.substring(with: $0.range(at: 1)) }
+                .joined(separator: " ")
+            return "Slide \\(index + 1)\\n" + unescape(text)
+        }.joined(separator: "\\n\\n")
+    }
+
     private static func unescape(_ s: String) -> String {
         s.replacingOccurrences(of: "&lt;", with: "<")
             .replacingOccurrences(of: "&gt;", with: ">")
