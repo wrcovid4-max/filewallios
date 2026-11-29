@@ -35,6 +35,12 @@ final class VaultStore {
 
     func report(_ error: Error) { lastError = error.localizedDescription }
     func upsertFolder(_ folder: VaultFolder) {
+        if folder.isDeleted {
+            for index in items.indices where items[index].folderId == folder.id {
+                items[index].folderId = nil
+                items[index].updatedAt = nowMillis
+            }
+        }
         if let index = folders.firstIndex(where: { $0.id == folder.id }) { folders[index] = folder }
         else { folders.append(folder) }
         do { try saveMetadata() } catch { report(error) }
