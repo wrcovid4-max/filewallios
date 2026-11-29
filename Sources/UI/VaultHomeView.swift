@@ -22,31 +22,32 @@ struct VaultHomeView: View {
         }
         let filtered = source.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
         return filtered.sorted {
-            let result: Bool
+            let comparison: ComparisonResult
             switch sort {
-            case .date: result = $0.addedAt < $1.addedAt
-            case .name: result = $0.name.localizedStandardCompare($1.name) == .orderedAscending
-            case .size: result = $0.sizeBytes < $1.sizeBytes
-            case .type: result = $0.category < $1.category
+            case .date: comparison = $0.addedAt == $1.addedAt ? .orderedSame : ($0.addedAt < $1.addedAt ? .orderedAscending : .orderedDescending)
+            case .name: comparison = $0.name.localizedStandardCompare($1.name)
+            case .size: comparison = $0.sizeBytes == $1.sizeBytes ? .orderedSame : ($0.sizeBytes < $1.sizeBytes ? .orderedAscending : .orderedDescending)
+            case .type: comparison = $0.category.localizedStandardCompare($1.category)
             }
-            return ascending ? result : !result
+            if comparison == .orderedSame { return $0.id < $1.id }
+            return ascending ? comparison == .orderedAscending : comparison == .orderedDescending
         }
     }
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $section) {
+            List {
                 ForEach(VaultSection.allCases) { value in
-                    Label(value.rawValue, systemImage: icon(for: value)).tag(value)
+                    Button {
+                        section = value
+                    } label: {
+                        Label(value.rawValue, systemImage: icon(for: value))
+                            .foregroundStyle(section == value ? Color.accentColor : Color.primary)
+                    }
+                    .listRowBackground(section == value ? Color.accentColor.opacity(0.10) : Color.clear)
                 }
             }
             .navigationTitle("FileWall")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showingImporter = true } label: { Image(systemName: "plus") }
-                        .accessibilityLabel("Import files")
-                }
-            }
         } detail: {
             VStack(spacing: 12) {
                 Picker("Vault", selection: $section) {
@@ -62,9 +63,11 @@ struct VaultHomeView: View {
                     Button { ascending.toggle() } label: {
                         Image(systemName: ascending ? "arrow.up" : "arrow.down")
                     }
+                    .accessibilityLabel(ascending ? "Ascending order" : "Descending order")
                     Button { grid.toggle() } label: {
                         Image(systemName: grid ? "list.bullet" : "square.grid.2x2")
                     }
+                    .accessibilityLabel(grid ? "Switch to list view" : "Switch to grid view")
                 }
                 .padding(.horizontal)
                 if grid {
@@ -83,14 +86,14 @@ struct VaultHomeView: View {
             .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
                 do {
                     for url in try result.get() { try vault.importFile(url) }
-                } catch { vaultError(error) }
+                } catch { vault.report(error) }
             }
             .alert("Create folder", isPresented: $showingFolder) {
                 TextField("Folder name", text: $folderName)
                 Button("Cancel", role: .cancel) { folderName = "" }
                 Button("Create") {
                     do { try vault.createFolder(name: folderName); folderName = "" }
-                    catch { vaultError(error) }
+                    catch { vault.report(error) }
                 }
             }
             .toolbar {
@@ -102,8 +105,11 @@ struct VaultHomeView: View {
                 }
             }
         }
-        .alert("FileWall", isPresented: Binding(get: { vault.lastError != nil }, set: { if !$0 { } })) {
-            Button("OK") {}
+        .alert("FileWall", isPresented: Binding(
+            get: { vault.lastError != nil },
+            set: { if !$0 { vault.clearError() } }
+        )) {
+            Button("OK") { vault.clearError() }
         } message: { Text(vault.lastError ?? "") }
     }
 
@@ -135,14 +141,18 @@ struct VaultHomeView: View {
     @ViewBuilder private func itemMenu(_ item: VaultItem) -> some View {
         Menu {
             if section == .deleted {
-                Button("Restore", systemImage: "arrow.uturn.backward") { try? vault.restore(item) }
-                Button("Delete Permanently", systemImage: "trash", role: .destructive) { try? vault.deletePermanently(item) }
+                Button("Restore", systemImage: "arrow.uturn.backward") { perform { try vault.restore(item) } }
+                Button("Delete Permanently", systemImage: "trash", role: .destructive) { perform { try vault.deletePermanently(item) } }
             } else {
-                Button(item.hidden ? "Unhide" : "Hide", systemImage: "eye.slash") { try? vault.setHidden(item, hidden: !item.hidden) }
-                Button(item.archived ? "Unarchive" : "Archive", systemImage: "archivebox") { try? vault.setArchived(item, archived: !item.archived) }
-                Button("Move to Recently Deleted", systemImage: "trash", role: .destructive) { try? vault.moveToTrash(item) }
+                Button(item.hidden ? "Unhide" : "Hide", systemImage: "eye.slash") { perform { try vault.setHidden(item, hidden: !item.hidden) } }
+                Button(item.archived ? "Unarchive" : "Archive", systemImage: "archivebox") { perform { try vault.setArchived(item, archived: !item.archived) } }
+                Button("Move to Recently Deleted", systemImage: "trash", role: .destructive) { perform { try vault.moveToTrash(item) } }
             }
         } label: { Image(systemName: "ellipsis").padding(8) }
+    }
+
+    private func perform(_ action: () throws -> Void) {
+        do { try action() } catch { vault.report(error) }
     }
 
     private func icon(for section: VaultSection) -> String {
@@ -151,5 +161,4 @@ struct VaultHomeView: View {
     private func symbol(for item: VaultItem) -> String {
         switch item.category { case "Images": "photo"; case "Videos": "video"; case "Audio": "waveform"; case "PDFs": "doc.richtext"; default: "doc" }
     }
-    private func vaultError(_ error: Error) { /* surfaced by the store's error state in the next UI pass */ }
 }
