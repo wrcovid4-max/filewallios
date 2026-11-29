@@ -83,7 +83,7 @@ struct SplitRootView: View {
     private var topBarLayout: some View {
         NavigationStack {
             Group {
-                if (section ?? .vault) == .security {
+                if (section ?? .vault) == .security || (section ?? .vault) == .convert {
                     contentColumn(for: .security, folder: nil)   // full width
                 } else {
                     HStack(spacing: 0) {
