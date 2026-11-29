@@ -68,10 +68,9 @@ struct ConvertView: View {
             message = "Converting… saving a copy to the same vault folder."
             let output = outputs[0]
             let mime = UTType(filenameExtension: output.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-            let data = try Data(contentsOf: output)
             Task {
                 do {
-                    _ = try await VaultService.shared.importData(data, name: output.lastPathComponent,
+                    _ = try await VaultService.shared.importFile(at: output, name: output.lastPathComponent,
                                                                  mimeType: mime, folderID: folderID, side: side)
                     message = "Saved \(output.lastPathComponent) to FileWall. You can also share the copy below."
                 } catch {
