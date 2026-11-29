@@ -147,6 +147,8 @@ struct VaultHomeView: View {
             .searchable(text: $search, prompt: "Search files")
             .onChange(of: section) { _, value in
                 if value != .unlocked { selectedFolderID = nil }
+                selectedItemIDs.removeAll()
+                selectionMode = false
                 if value == .hidden && !hiddenSecurity.isUnlocked { showingHiddenGate = true }
             }
             .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
@@ -182,11 +184,14 @@ struct VaultHomeView: View {
                                         performSelected { try vault.deletePermanently($0) }
                                     }
                                 } else {
-                                    Button("Hide Selected", systemImage: "eye.slash") {
-                                        performSelected { try vault.setHidden($0, hidden: true) }
+                                    let selectedItems = sourceItems.filter { selectedItemIDs.contains($0.id) }
+                                    let allHidden = selectedItems.allSatisfy(\.hidden)
+                                    let allArchived = selectedItems.allSatisfy(\.archived)
+                                    Button(allHidden ? "Unhide Selected" : "Hide Selected", systemImage: "eye.slash") {
+                                        performSelected { try vault.setHidden($0, hidden: !allHidden) }
                                     }
-                                    Button("Archive Selected", systemImage: "archivebox") {
-                                        performSelected { try vault.setArchived($0, archived: true) }
+                                    Button(allArchived ? "Unarchive Selected" : "Archive Selected", systemImage: "archivebox") {
+                                        performSelected { try vault.setArchived($0, archived: !allArchived) }
                                     }
                                     Button("Move Selected to Recently Deleted", systemImage: "trash", role: .destructive) {
                                         performSelected { try vault.moveToTrash($0) }
