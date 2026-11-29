@@ -116,10 +116,13 @@ final class FirebaseCloudSync {
                 continue
             }
             if let local, local.modifiedAt == remote.updatedAt {
-                if passphrase != nil, remote.status == "ready", !vault.hasBlob(for: local) {
-                    try await pullFile(remote, vault: vault, uid: uid, token: token, passphrase: passphrase!)
+                if let passphrase, remote.status != "ready", vault.hasBlob(for: local) {
+                    try await pushFile(local, vault: vault, uid: uid, token: token, passphrase: passphrase)
+                    uploaded += 1
+                } else if let passphrase, remote.status == "ready", !vault.hasBlob(for: local) {
+                    try await pullFile(remote, vault: vault, uid: uid, token: token, passphrase: passphrase)
                     downloaded += 1
-                } else if passphrase == nil && remote.status == "ready" && !vault.hasBlob(for: local) {
+                } else if remote.status != "ready" || (passphrase == nil && !vault.hasBlob(for: local)) {
                     metadataOnly += 1
                 }
                 continue
