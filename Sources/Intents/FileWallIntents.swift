@@ -38,7 +38,7 @@ struct OpenFileWallSettingsIntent: AppIntent {
     }
 }
 
-struct FileWallShortcuts: @MainActor AppShortcutsProvider {
+struct FileWallShortcuts: @preconcurrency AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         [
             AppShortcut(intent: SearchFileWallIntent(), phrases: ["Search in FileWall", "Find a file in FileWall"], shortTitle: "Search", systemImageName: "magnifyingglass"),
