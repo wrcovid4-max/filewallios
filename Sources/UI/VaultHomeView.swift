@@ -29,7 +29,17 @@ struct VaultHomeView: View {
         case .archived: source = vault.archivedItems
         case .deleted: source = vault.deletedItems
         }
-        let inFolder = selectedFolderID.map { id in source.filter { $0.folderId == id } } ?? source
+        let inFolder: [VaultItem]
+        if let selectedFolderID, let folder = vault.folders.first(where: { $0.id == selectedFolderID }) {
+            if folder.hidden {
+                guard hiddenSecurity.isUnlocked else { return [] }
+                inFolder = vault.items.filter { $0.folderId == selectedFolderID && !$0.archived && $0.deletedAt == 0 }
+            } else {
+                inFolder = source.filter { $0.folderId == selectedFolderID }
+            }
+        } else {
+            inFolder = source
+        }
         let filtered = inFolder.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
         return filtered.sorted {
             let comparison: ComparisonResult

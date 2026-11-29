@@ -171,9 +171,14 @@ final class VaultStore {
         let ext = item.fileExtension.isEmpty ? "file" : item.fileExtension
         let destination = previewRoot.appendingPathComponent(UUID().uuidString + "." + ext)
         let source = root.appendingPathComponent("blobs").appendingPathComponent(item.blobName)
-        try ChunkedVaultCipher.decrypt(source: source, destination: destination, key: key)
-        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: destination.path)
-        return destination
+        do {
+            try ChunkedVaultCipher.decrypt(source: source, destination: destination, key: key)
+            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: destination.path)
+            return destination
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            throw error
+        }
     }
 
     func clearPreviewCache() throws {

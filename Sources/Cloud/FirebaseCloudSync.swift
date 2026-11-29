@@ -168,6 +168,9 @@ final class FirebaseCloudSync {
         var checksum: String?
         var status = "metadata_only"
         if let passphrase {
+            guard item.sizeBytes <= 200 * 1024 * 1024 else {
+                throw cloudError("Files larger than 200 MiB are not supported by cross-device sync yet.")
+            }
             let plaintext = try vault.plaintextData(for: item)
             let encrypted = try SyncCrypto.encrypt(plaintext, passphrase: passphrase)
             try await uploadStorage(encrypted, path: "users/\(uid)/files/\(item.id)", token: token)
@@ -196,6 +199,9 @@ final class FirebaseCloudSync {
     }
 
     private func pullFile(_ remote: RemoteFile, vault: VaultStore, uid: String, token: String, passphrase: String) async throws {
+        guard remote.item.sizeBytes <= 200 * 1024 * 1024 else {
+            throw cloudError("Files larger than 200 MiB are not supported by cross-device sync yet.")
+        }
         let encrypted = try await downloadStorage(path: "users/\(uid)/files/\(remote.item.id)", token: token)
         let plaintext = try SyncCrypto.decrypt(encrypted, passphrase: passphrase)
         try vault.writeIncomingPlaintext(plaintext, for: remote.item)

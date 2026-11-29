@@ -55,6 +55,9 @@ final class PortableArchiveService {
         let manifestURL = staging.appendingPathComponent("manifest.json")
         _ = try archive.extract(manifestEntry, to: manifestURL)
         let manifest = try JSONDecoder().decode(VaultManifest.self, from: Data(contentsOf: manifestURL))
+        guard (1...2).contains(manifest.version) else {
+            throw NSError(domain: "FileWallArchive", code: 4, userInfo: [NSLocalizedDescriptionKey: "This backup version is not supported by this FileWall build."])
+        }
 
         for folder in manifest.folders { vault.upsertFolder(folder) }
         var restored = 0
