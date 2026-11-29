@@ -13,6 +13,10 @@ struct PortableBackupSheet: View {
     @State private var showingExporter = false
     @State private var status: String?
     @State private var isError = false
+    @State private var drive = GoogleDriveBackup()
+    @State private var cloudWorking = false
+    @State private var cloudMessage: String?
+    @State private var googleEmail: String?
 
     var body: some View {
         NavigationStack {
@@ -34,6 +38,47 @@ struct PortableBackupSheet: View {
                         Label("Restore .fwvault", systemImage: "square.and.arrow.down")
                     }
                     .disabled(working || passphrase.isEmpty)
+                }
+                Section("Google Drive") {
+                    if !drive.isConfigured {
+                        Text("Cloud backup needs an iOS OAuth client ID. See IOS_GOOGLE_SETUP.md.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    } else if drive.isSignedIn {
+                        Label(googleEmail ?? "Google account connected", systemImage: "checkmark.icloud")
+                        Button("Back up to Google Drive") {
+                            Task {
+                                cloudWorking = true
+                                defer { cloudWorking = false }
+                                do { try await drive.backup(vault: vault); cloudMessage = "Cloud backup completed." }
+                                catch { cloudMessage = error.localizedDescription }
+                            }
+                        }.disabled(cloudWorking)
+                        Button("Restore from Google Drive") {
+                            Task {
+                                cloudWorking = true
+                                defer { cloudWorking = false }
+                                do {
+                                    let result = try await drive.restore(vault: vault)
+                                    cloudMessage = "Restored \(result.files) files and \(result.folders) folders."
+                                } catch { cloudMessage = error.localizedDescription }
+                            }
+                        }.disabled(cloudWorking)
+                        Button("Sign out", role: .destructive) {
+                            do { try drive.signOut(); googleEmail = nil; cloudMessage = "Signed out." }
+                            catch { cloudMessage = error.localizedDescription }
+                        }
+                    } else {
+                        Button("Sign in with Google") {
+                            Task {
+                                cloudWorking = true
+                                defer { cloudWorking = false }
+                                do { googleEmail = try await drive.signIn(); cloudMessage = "Google account connected." }
+                                catch { cloudMessage = error.localizedDescription }
+                            }
+                        }.disabled(cloudWorking || !drive.isConfigured)
+                    }
+                    if cloudWorking { ProgressView("Contacting Google…") }
+                    if let cloudMessage { Text(cloudMessage).font(.footnote).foregroundStyle(.secondary) }
                 }
                 if working { ProgressView("Working…") }
                 if let status {

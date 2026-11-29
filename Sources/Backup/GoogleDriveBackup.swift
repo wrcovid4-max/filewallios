@@ -212,8 +212,12 @@ final class GoogleDriveBackup: NSObject, ASWebAuthenticationPresentationContextP
         guard let file = try await findFile(named: name, token: token) else {
             throw driveError("No cloud backup exists for this Google account yet.")
         }
-        let data = try await downloadData(fileID: file.id, token: token)
-        try data.write(to: destination, options: .atomic)
+        var request = URLRequest(url: URL(string: "https://www.googleapis.com/drive/v3/files/\(file.id)?alt=media")!)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (temporary, response) = try await session.download(for: request)
+        try check(response, data: Data())
+        if FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.removeItem(at: destination) }
+        try FileManager.default.copyItem(at: temporary, to: destination)
     }
 
     private func downloadData(fileID: String, token: String) async throws -> Data {
@@ -226,7 +230,41 @@ final class GoogleDriveBackup: NSObject, ASWebAuthenticationPresentationContextP
 
     private func upload(named name: String, file: URL) async throws {
         let token = try await bearerToken()
-        try await upload(named: name, data: Data(contentsOf: file), token: token)
+        let existing = try await findFile(named: name, token: token)
+        let endpoint = existing.map {
+            "https://www.googleapis.com/upload/drive/v3/files/\($0.id)?uploadType=media&fields=id"
+        } ?? "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id"
+        var request = URLRequest(url: URL(string: endpoint)!)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if existing != nil {
+            request.httpMethod = "PATCH"
+            request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+            let (data, response) = try await session.upload(for: request, fromFile: file)
+            try check(response, data: data)
+            return
+        }
+
+        let boundary = "FileWall-\(UUID().uuidString)"
+        request.httpMethod = "POST"
+        request.setValue("multipart/related; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        let bodyURL = FileManager.default.temporaryDirectory.appendingPathComponent("fw-drive-upload-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: bodyURL) }
+        FileManager.default.createFile(atPath: bodyURL.path, contents: nil)
+        let output = try FileHandle(forWritingTo: bodyURL)
+        defer { try? output.close() }
+        let metadata = try JSONSerialization.data(withJSONObject: ["name": name, "parents": ["appDataFolder"]])
+        try output.write(contentsOf: Data("--\(boundary)\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n".utf8))
+        try output.write(contentsOf: metadata)
+        try output.write(contentsOf: Data("\r\n--\(boundary)\r\nContent-Type: application/octet-stream\r\n\r\n".utf8))
+        let input = try FileHandle(forReadingFrom: file)
+        defer { try? input.close() }
+        while let chunk = try input.read(upToCount: 64 * 1024), !chunk.isEmpty {
+            try output.write(contentsOf: chunk)
+        }
+        try output.write(contentsOf: Data("\r\n--\(boundary)--".utf8))
+        try output.synchronize()
+        let (data, response) = try await session.upload(for: request, fromFile: bodyURL)
+        try check(response, data: data)
     }
 
     private func upload(named name: String, data: Data, token: String) async throws {
