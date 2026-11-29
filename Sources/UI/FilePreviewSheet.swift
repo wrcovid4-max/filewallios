@@ -28,13 +28,15 @@ struct FilePreviewSheet: View {
             .navigationTitle(item.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { requestAISuggestions() } label: {
-                        if isGeneratingAI { ProgressView() }
-                        else { Image(systemName: "sparkles") }
+                if supportsAISuggestions {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { requestAISuggestions() } label: {
+                            if isGeneratingAI { ProgressView() }
+                            else { Image(systemName: "sparkles") }
+                        }
+                        .disabled(url == nil || isGeneratingAI || item.deletedAt > 0)
+                        .accessibilityLabel("AI document suggestions")
                     }
-                    .disabled(url == nil || isGeneratingAI || item.deletedAt > 0)
-                    .accessibilityLabel("AI document suggestions")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if let url { ShareLink(item: url) { Image(systemName: "square.and.arrow.up") } }
@@ -78,6 +80,10 @@ struct FilePreviewSheet: View {
                 }
             }
         }
+    }
+
+    private var supportsAISuggestions: Bool {
+        ["pdf", "txt", "md", "csv", "log", "json", "xml", "html", "htm"].contains(item.fileExtension)
     }
 
     private func requestAISuggestions() {

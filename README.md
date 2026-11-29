@@ -18,7 +18,7 @@ Open `FileWall.xcodeproj` in Xcode and select the FileWall scheme.
 - Portable `.fwvault` archive using the Android wire format: PBKDF2-HMAC-SHA256, AES-256-CTR, HMAC-SHA256 and ZIP
 - Google Drive appDataFolder backup and restore
 - Firebase Auth, Firestore metadata and encrypted Storage sync
-- PDF/media previews, thumbnails and on-device TXT/PDF conversion
+- PDF/media previews, persistent protected thumbnails and on-device TXT/PDF conversion
 - App Intents / Shortcuts for Search, Convert and Settings
 - Initial English and Urdu localization
 - Gemini document-question suggestions for text-based PDFs and plain-text files, with explicit consent and a Keychain-stored API key
