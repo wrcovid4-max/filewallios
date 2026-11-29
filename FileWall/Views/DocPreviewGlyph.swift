@@ -7,6 +7,7 @@ struct DocPreviewGlyph: View {
     let side: VaultSideSelector
     let fallback: String
 
+    @AppStorage(Pref.documentPreviews) private var documentPreviews = Pref.defaultDocumentPreviews
     @State private var lines: [String] = []
 
     private static let textExtensions: Set<String> = ["txt", "md", "csv", "log", "json", "xml", "html", "htm", "docx", "pptx"]
@@ -34,7 +35,7 @@ struct DocPreviewGlyph: View {
     }
 
     private func load() async {
-        guard Self.textExtensions.contains(ext),
+        guard documentPreviews, Self.textExtensions.contains(ext),
               let url = try? await VaultService.shared.decryptToPreviewCache(id: item.id, name: item.name, side: side)
         else { return }
         let text: String
