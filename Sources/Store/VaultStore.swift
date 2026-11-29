@@ -1,0 +1,120 @@
+import Foundation
+import Observation
+import UniformTypeIdentifiers
+import CryptoKit
+
+@MainActor
+@Observable
+final class VaultStore {
+    private(set) var items: [VaultItem] = []
+    private(set) var folders: [VaultFolder] = []
+    private(set) var isUnlocked = true
+    private(set) var lastError: String?
+    private let root: URL
+    private var key: SymmetricKey?
+
+    init() {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        root = base.appendingPathComponent("FileWall", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: root.appendingPathComponent("blobs"), withIntermediateDirectories: true)
+            key = try KeychainKey.loadOrCreate()
+            try loadMetadata()
+        } catch { lastError = error.localizedDescription }
+    }
+
+    var visibleItems: [VaultItem] { items.filter { !$0.hidden && !$0.archived && $0.deletedAt == 0 } }
+    var hiddenItems: [VaultItem] { items.filter { $0.hidden && !$0.archived && $0.deletedAt == 0 } }
+    var archivedItems: [VaultItem] { items.filter { $0.archived && $0.deletedAt == 0 } }
+    var deletedItems: [VaultItem] { items.filter { $0.deletedAt > 0 } }
+
+    func importFile(_ url: URL) throws {
+        guard let key else { throw VaultCipherError.invalidFormat }
+        let granted = url.startAccessingSecurityScopedResource()
+        defer { if granted { url.stopAccessingSecurityScopedResource() } }
+        let id = UUID().uuidString.lowercased()
+        let blob = root.appendingPathComponent("blobs").appendingPathComponent(id + ".fw")
+        try ChunkedVaultCipher.encrypt(source: url, destination: blob, key: key)
+        let values = try url.resourceValues(forKeys: [.fileSizeKey, .contentTypeKey])
+        let item = VaultItem(
+            id: id, name: url.lastPathComponent,
+            mimeType: values.contentType?.preferredMIMEType ?? "application/octet-stream",
+            sizeBytes: Int64(values.fileSize ?? 0), addedAt: Int64(Date().timeIntervalSince1970 * 1000),
+            folderId: nil, hidden: false, archived: false, deletedAt: 0, blobName: id + ".fw"
+        )
+        items.append(item)
+        try saveMetadata()
+    }
+
+    func rename(_ item: VaultItem, to name: String) throws {
+        guard let index = items.firstIndex(where: { $0.id == item.id }), !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        items[index].name = name
+        try saveMetadata()
+    }
+
+    func moveToTrash(_ item: VaultItem) throws {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[index].archived = false
+        items[index].deletedAt = Int64(Date().timeIntervalSince1970 * 1000)
+        try saveMetadata()
+    }
+
+    func restore(_ item: VaultItem) throws {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[index].deletedAt = 0
+        items[index].archived = false
+        try saveMetadata()
+    }
+
+    func setHidden(_ item: VaultItem, hidden: Bool) throws {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[index].hidden = hidden
+        try saveMetadata()
+    }
+
+    func setArchived(_ item: VaultItem, archived: Bool) throws {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[index].archived = archived
+        try saveMetadata()
+    }
+
+    func createFolder(name: String, hidden: Bool = false) throws {
+        let folder = VaultFolder(id: UUID().uuidString.lowercased(), name: name, colorIndex: 0,
+                                 createdAt: Int64(Date().timeIntervalSince1970 * 1000), hidden: hidden)
+        folders.append(folder)
+        try saveMetadata()
+    }
+
+    func deletePermanently(_ item: VaultItem) throws {
+        items.removeAll { $0.id == item.id }
+        try FileManager.default.removeItem(at: root.appendingPathComponent("blobs").appendingPathComponent(item.blobName))
+        try saveMetadata()
+    }
+
+    func exportDecrypted(_ item: VaultItem, to destination: URL) throws {
+        guard let key else { throw VaultCipherError.invalidFormat }
+        let source = root.appendingPathComponent("blobs").appendingPathComponent(item.blobName)
+        try ChunkedVaultCipher.decrypt(source: source, destination: destination, key: key)
+    }
+
+    private func metadataURL() -> URL { root.appendingPathComponent("vault.json") }
+
+    private func loadMetadata() throws {
+        let url = metadataURL()
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        let data = try Data(contentsOf: url)
+        let decoded = try JSONDecoder().decode(Metadata.self, from: data)
+        items = decoded.items
+        folders = decoded.folders
+    }
+
+    private func saveMetadata() throws {
+        let data = try JSONEncoder().encode(Metadata(items: items, folders: folders))
+        try data.write(to: metadataURL(), options: [.atomic, .completeFileProtection])
+    }
+
+    private struct Metadata: Codable {
+        var items: [VaultItem]
+        var folders: [VaultFolder]
+    }
+}
