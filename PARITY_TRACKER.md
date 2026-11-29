@@ -7,7 +7,7 @@ Apple target: this repository, branch `main`.
 |---|---|---|
 | Import / encrypted local storage | SAF + Keystore AES-CTR/HMAC | Initial AES-GCM chunk store implemented; format intentionally local-only |
 | Search / sort / grid-list | Yes | Initial UI implemented |
-| Folders | Rename, colour, delete | Create-only foundation; remaining actions pending |
+| Folders | Create, rename, colour, delete, move items | Create, rename, hide, delete, folder navigation and move items; colour selection pending |
 | Hidden vault | PIN, optional biometrics, lockout | Keychain PBKDF2 verifier, 4-digit PIN gate, exponential lockout, Face ID / Touch ID gate; needs device verification |
 | Archive / Recently Deleted | Yes, 30-day purge | State actions present; purge policy pending |
 | Portable backup | .fwvault v1/v2 | Implemented: PBKDF2-SHA256 + AES-256-CTR + ciphertext HMAC, ZIPFoundation ZIP, v1 defaults + v2 lifecycle metadata; CI verification pending |
