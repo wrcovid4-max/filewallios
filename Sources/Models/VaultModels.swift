@@ -100,5 +100,20 @@ struct VaultManifest: Codable {
             deletedAt = try values.decodeIfPresent(Int64.self, forKey: .deletedAt) ?? 0
             entry = try values.decode(String.self, forKey: .entry)
         }
+
+        func encode(to encoder: Encoder) throws {
+            var values = encoder.container(keyedBy: CodingKeys.self)
+            try values.encode(id, forKey: .id)
+            try values.encode(name, forKey: .name)
+            try values.encode(mimeType, forKey: .mimeType)
+            try values.encode(sizeBytes, forKey: .sizeBytes)
+            try values.encode(addedAt, forKey: .addedAt)
+            if let folderId { try values.encode(folderId, forKey: .folderId) }
+            else { try values.encodeNil(forKey: .folderId) }
+            try values.encode(hidden, forKey: .hidden)
+            try values.encode(archived, forKey: .archived)
+            try values.encode(deletedAt, forKey: .deletedAt)
+            try values.encode(entry, forKey: .entry)
+        }
     }
 }
