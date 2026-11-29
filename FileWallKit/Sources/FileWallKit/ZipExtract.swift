@@ -31,6 +31,40 @@ public enum ZipExtract {
 
 
 
+    /// Extract ZIP entries to temporary files, checking the declared uncompressed
+    /// total before writing anything. Each entry is materialised individually so
+    /// the whole archive and all extracted files are never held in RAM together.
+    public static func writeFiles(in archiveURL: URL, to directory: URL,
+                                  maxTotalBytes: Int64 = 500 * 1024 * 1024) throws
+        -> [(name: String, url: URL)] {
+        let archive = try Data(contentsOf: archiveURL, options: .mappedIfSafe)
+        let reader = try ZipReader(data: archive)
+        let entries = reader.entries.filter {
+            !$0.name.hasSuffix("/") && !$0.name.hasPrefix("__MACOSX/")
+        }
+        var declaredTotal: Int64 = 0
+        for entry in entries {
+            let size = Int64(max(0, entry.uncompressedSize))
+            let (sum, overflow) = declaredTotal.addingReportingOverflow(size)
+            guard !overflow, sum <= maxTotalBytes else {
+                throw ZipExtractError.archiveTooLarge(limitBytes: maxTotalBytes)
+            }
+            declaredTotal = sum
+        }
+
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var output: [(name: String, url: URL)] = []
+        for (index, entry) in entries.enumerated() {
+            let name = (entry.name as NSString).lastPathComponent
+            guard !name.isEmpty else { continue }
+            let destination = directory.appendingPathComponent(UUID().uuidString)
+            let bytes = try reader.data(for: entry)
+            try bytes.write(to: destination, options: .atomic)
+            output.append((name: name.isEmpty ? "file_\(index)" : name, url: destination))
+        }
+        return output
+    }
+
     /// Plain text from a PowerPoint .pptx file, preserving slide order.
     public static func pptxText(_ data: Data) throws -> String {
         let reader = try ZipReader(data: data)
@@ -58,5 +92,17 @@ public enum ZipExtract {
             .replacingOccurrences(of: "&quot;", with: "\"")
             .replacingOccurrences(of: "&apos;", with: "'")
             .replacingOccurrences(of: "&amp;", with: "&")
+    }
+}
+
+/// Errors reported by the bounded ZIP extraction API.
+public enum ZipExtractError: LocalizedError {
+    case archiveTooLarge(limitBytes: Int64)
+
+    public var errorDescription: String? {
+        switch self {
+        case .archiveTooLarge(let limit):
+            return "This ZIP archive exceeds the \(ByteCountFormatter.string(fromByteCount: limit, countStyle: .file)) extraction limit. Export it and unzip it on a computer."
+        }
     }
 }

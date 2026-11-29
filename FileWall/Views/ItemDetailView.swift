@@ -124,22 +124,23 @@ struct ItemDetailView: View {
 
     /// Unzips the zip into the same folder in the vault.
     private func unzipItem() async {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("FileWall-Unzip-\(UUID().uuidString)", isDirectory: true)
         do {
-            guard let zipData = try? await VaultService.shared.decryptedData(for: item.id, side: side) else {
-                unzipResult = "The zip could not be opened."
-                return
-            }
-            var count = 0
-            for file in try ZipExtract.files(in: zipData) {
+            let archiveURL = try await VaultService.shared.decryptToPreviewCache(
+                id: item.id, name: item.name, side: side)
+            let files = try ZipExtract.writeFiles(in: archiveURL, to: directory)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            for file in files {
                 let mime = UTType(filenameExtension: (file.name as NSString).pathExtension)?.preferredMIMEType
                     ?? "application/octet-stream"
-                _ = try await VaultService.shared.importData(file.data, name: file.name, mimeType: mime,
+                _ = try await VaultService.shared.importFile(at: file.url, name: file.name, mimeType: mime,
                                                              folderID: item.folderID, side: side)
-                count += 1
             }
-            unzipResult = "Unzipped \(count) file\(count == 1 ? "" : "s") into this folder."
+            unzipResult = "Unzipped \(files.count) file\(files.count == 1 ? "" : "s") into this folder."
         } catch {
-            unzipResult = "This zip could not be unzipped: \(error.localizedDescription)"
+            try? FileManager.default.removeItem(at: directory)
+            unzipResult = error.localizedDescription
         }
     }
 
