@@ -77,7 +77,7 @@ struct VaultHomeView: View {
                             selectedFolderID = folder.id
                             section = .unlocked
                         } label: {
-                            Label(folder.name, systemImage: "folder")
+                            Label(folder.name, systemImage: "folder.fill").foregroundStyle(folderColor(folder.colorIndex))
                                 .foregroundStyle(selectedFolderID == folder.id ? Color.accentColor : Color.primary)
                         }
                         .listRowBackground(selectedFolderID == folder.id ? Color.accentColor.opacity(0.10) : Color.clear)
@@ -86,6 +86,11 @@ struct VaultHomeView: View {
                                 folderToRename = folder
                                 folderName = folder.name
                                 showingRenameFolder = true
+                            }
+                            Menu("Folder Color") {
+                                ForEach(0..<8, id: \.self) { color in
+                                    Button("Color \(color + 1)") { perform { try vault.setFolderColor(folder, colorIndex: color) } }
+                                }
                             }
                             Button(folder.hidden ? "Unhide Folder" : "Hide Folder", systemImage: "eye.slash") {
                                 perform { try vault.setFolderHidden(folder, hidden: !folder.hidden) }
@@ -244,6 +249,11 @@ struct VaultHomeView: View {
                 Button("Move to Recently Deleted", systemImage: "trash", role: .destructive) { perform { try vault.moveToTrash(item) } }
             }
         } label: { Image(systemName: "ellipsis").padding(8) }
+    }
+
+    private func folderColor(_ index: Int) -> Color {
+        let colors: [Color] = [.blue, .green, .orange, .purple, .pink, .red, .teal, .gray]
+        return colors[max(0, min(index, colors.count - 1))]
     }
 
     private func settingsTouched() {

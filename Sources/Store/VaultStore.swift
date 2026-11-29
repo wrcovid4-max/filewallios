@@ -149,6 +149,13 @@ final class VaultStore {
         try saveMetadata()
     }
 
+    func setFolderColor(_ folder: VaultFolder, colorIndex: Int) throws {
+        guard let index = folders.firstIndex(where: { $0.id == folder.id }) else { return }
+        folders[index].colorIndex = max(0, min(colorIndex, 7))
+        folders[index].updatedAt = nowMillis
+        try saveMetadata()
+    }
+
     func deleteFolder(_ folder: VaultFolder) throws {
         for index in items.indices where items[index].folderId == folder.id {
             items[index].folderId = nil
