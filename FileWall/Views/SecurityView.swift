@@ -175,6 +175,12 @@ struct SecurityView: View {
 
             Toggle("Require biometrics only", isOn: Binding(
                 get: { app.biometricsOnly }, set: { app.biometricsOnly = $0 }))
+                .disabled(!BiometricAuth.biometricsAvailable && !app.biometricsOnly)
+            if !BiometricAuth.biometricsAvailable {
+                Text("Face ID or Touch ID is not currently available. The device passcode remains the unlock method.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         } header: {
             Text("Hidden Vault")
         } footer: {

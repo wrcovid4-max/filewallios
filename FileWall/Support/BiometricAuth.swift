@@ -9,6 +9,12 @@ import LocalAuthentication
 /// device-credential fallback). The Security screen offers a "require biometrics
 /// only" toggle that switches to `.deviceOwnerAuthenticationWithBiometrics`.
 enum BiometricAuth {
+    static var biometricsAvailable: Bool {
+        let context = LAContext()
+        var error: NSError?
+        return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+    }
+
     static func authenticate(reason: String, biometricsOnly: Bool) async -> Bool {
         let context = LAContext()
         let policy: LAPolicy = biometricsOnly
