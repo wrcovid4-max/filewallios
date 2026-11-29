@@ -345,8 +345,11 @@ final class GoogleDriveBackup: NSObject, ASWebAuthenticationPresentationContextP
     }
 
     private func formBody(_ values: [String: String]) -> Data {
-        Data(values.map { key, value in
-            "\(key)=\(value.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? value)"
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        return Data(values.map { key, value in
+            let encoded = value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+            return "\(key)=\(encoded)"
         }.joined(separator: "&").utf8)
     }
 
