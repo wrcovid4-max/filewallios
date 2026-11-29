@@ -446,6 +446,7 @@ public actor VaultStore {
             folder.dateCreated = createdAt
             folder.isHidden = hidden
             try self.context.save()
+            NotificationCenter.default.post(name: Self.didMutateNotification, object: nil)
             return folder.id
         }
     }
@@ -492,6 +493,7 @@ public actor VaultStore {
             file.isArchived = (deletedAt == nil) ? archived : false
             file.folder = try folderID.flatMap { try self.folderObject($0) }
             try self.context.save()
+            NotificationCenter.default.post(name: Self.didMutateNotification, object: nil)
         }
     }
 
