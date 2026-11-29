@@ -21,6 +21,8 @@ struct VaultHomeView: View {
     @State private var selectedFolderID: String?
     @State private var folderToRename: VaultFolder?
     @State private var showingRenameFolder = false
+    @State private var selectionMode = false
+    @State private var selectedItemIDs: Set<String> = []
 
     private var sourceItems: [VaultItem] {
         let source: [VaultItem]
@@ -161,8 +163,47 @@ struct VaultHomeView: View {
                 }
             }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(selectionMode ? "Done" : "Select") {
+                        selectionMode.toggle()
+                        if !selectionMode { selectedItemIDs.removeAll() }
+                    }
+                    .disabled(sourceItems.isEmpty)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        if !selectedItemIDs.isEmpty {
+                            Menu("Selected (\\(selectedItemIDs.count))") {
+                                if section == .deleted {
+                                    Button("Restore Selected", systemImage: "arrow.uturn.backward") {
+                                        performSelected { try vault.restore($0) }
+                                    }
+                                    Button("Delete Selected Permanently", systemImage: "trash", role: .destructive) {
+                                        performSelected { try vault.deletePermanently($0) }
+                                    }
+                                } else {
+                                    Button("Hide Selected", systemImage: "eye.slash") {
+                                        performSelected { try vault.setHidden($0, hidden: true) }
+                                    }
+                                    Button("Archive Selected", systemImage: "archivebox") {
+                                        performSelected { try vault.setArchived($0, archived: true) }
+                                    }
+                                    Button("Move Selected to Recently Deleted", systemImage: "trash", role: .destructive) {
+                                        performSelected { try vault.moveToTrash($0) }
+                                    }
+                                    Menu("Move Selected to Folder") {
+                                        Button("Root", systemImage: "tray") {
+                                            performSelected { try vault.moveItem($0, to: nil) }
+                                        }
+                                        ForEach(vault.folders.filter { !$0.isDeleted && (!$0.hidden || hiddenSecurity.isUnlocked) }) { folder in
+                                            Button(folder.name, systemImage: "folder") {
+                                                performSelected { try vault.moveItem($0, to: folder.id) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         Button("New Folder", systemImage: "folder.badge.plus") { showingFolder = true }
                         Button("Import Files", systemImage: "square.and.arrow.down") { showingImporter = true }
                         Button("Backup & Restore", systemImage: "externaldrive.badge.timemachine") { showingBackup = true }
@@ -214,7 +255,16 @@ struct VaultHomeView: View {
         }
         .padding(10).background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
         .contentShape(Rectangle())
-        .onTapGesture { selectedItem = item }
+        .overlay(alignment: .topTrailing) {
+            if selectionMode && selectedItemIDs.contains(item.id) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.title2).foregroundStyle(.tint).padding(8)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if selectionMode { toggleSelection(item) } else { selectedItem = item }
+        }
     }
 
     private func itemRow(_ item: VaultItem) -> some View {
@@ -228,8 +278,31 @@ struct VaultHomeView: View {
             Spacer()
             itemMenu(item)
         }
+        if selectionMode {
+            Image(systemName: selectedItemIDs.contains(item.id) ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(selectedItemIDs.contains(item.id) ? Color.accentColor : Color.secondary)
+        } else {
+            itemMenu(item)
+        }
+        }
         .contentShape(Rectangle())
-        .onTapGesture { selectedItem = item }
+        .onTapGesture {
+            if selectionMode { toggleSelection(item) } else { selectedItem = item }
+        }
+    }
+
+    private func toggleSelection(_ item: VaultItem) {
+        if selectedItemIDs.contains(item.id) { selectedItemIDs.remove(item.id) }
+        else { selectedItemIDs.insert(item.id) }
+    }
+
+    private func performSelected(_ action: (VaultItem) throws -> Void) {
+        let selected = sourceItems.filter { selectedItemIDs.contains($0.id) }
+        do {
+            for item in selected { try action(item) }
+            selectedItemIDs.removeAll()
+            selectionMode = false
+        } catch { vault.report(error) }
     }
 
     @ViewBuilder private func itemMenu(_ item: VaultItem) -> some View {
