@@ -3,6 +3,9 @@ import UniformTypeIdentifiers
 
 struct VaultHomeView: View {
     @Environment(VaultStore.self) private var vault
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var hiddenSecurity = HiddenVaultSecurity()
+    @State private var showingHiddenGate = false
     @State private var section: VaultSection = .unlocked
     @State private var sort: VaultSort = .date
     @State private var ascending = false
@@ -17,7 +20,7 @@ struct VaultHomeView: View {
         let source: [VaultItem]
         switch section {
         case .unlocked: source = vault.visibleItems
-        case .hidden: source = vault.hiddenItems
+        case .hidden: source = hiddenSecurity.isUnlocked ? vault.hiddenItems : []
         case .archived: source = vault.archivedItems
         case .deleted: source = vault.deletedItems
         }
@@ -41,6 +44,7 @@ struct VaultHomeView: View {
                 ForEach(VaultSection.allCases) { value in
                     Button {
                         section = value
+                        if value == .hidden && !hiddenSecurity.isUnlocked { showingHiddenGate = true }
                     } label: {
                         Label(value.rawValue, systemImage: icon(for: value))
                             .foregroundStyle(section == value ? Color.accentColor : Color.primary)
@@ -84,6 +88,9 @@ struct VaultHomeView: View {
             }
             .navigationTitle(section.rawValue)
             .searchable(text: $search, prompt: "Search files")
+            .onChange(of: section) { _, value in
+                if value == .hidden && !hiddenSecurity.isUnlocked { showingHiddenGate = true }
+            }
             .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
                 do {
                     for url in try result.get() { try vault.importFile(url) }
@@ -108,6 +115,15 @@ struct VaultHomeView: View {
             }
         }
         .sheet(isPresented: $showingBackup) { PortableBackupSheet().environment(vault) }
+        .sheet(isPresented: $showingHiddenGate, onDismiss: {
+            if !hiddenSecurity.isUnlocked { section = .unlocked }
+        }) { HiddenVaultGateView(security: hiddenSecurity) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active {
+                hiddenSecurity.lock()
+                if section == .hidden { section = .unlocked }
+            }
+        }
         .alert("FileWall", isPresented: Binding(
             get: { vault.lastError != nil },
             set: { if !$0 { vault.clearError() } }
