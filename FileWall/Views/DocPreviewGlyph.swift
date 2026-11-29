@@ -9,7 +9,7 @@ struct DocPreviewGlyph: View {
 
     @State private var lines: [String] = []
 
-    private static let textExtensions: Set<String> = ["txt", "md", "csv", "log", "json", "xml", "html", "htm", "docx"]
+    private static let textExtensions: Set<String> = ["txt", "md", "csv", "log", "json", "xml", "html", "htm", "docx", "pptx"]
     private var ext: String { (item.name as NSString).pathExtension.lowercased() }
 
     var body: some View {
@@ -40,6 +40,8 @@ struct DocPreviewGlyph: View {
         let text: String
         if ext == "docx" {
             text = (try? ZipExtract.docxText(Data(contentsOf: url))) ?? ""
+        } else if ext == "pptx" {
+            text = (try? ZipExtract.pptxText(Data(contentsOf: url))) ?? ""
         } else {
             text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
         }
