@@ -17,6 +17,9 @@ struct VaultHomeView: View {
     @State private var showingConvert = false
     @State private var selectedItem: VaultItem?
     @State private var folderName = ""
+    @State private var selectedFolderID: String?
+    @State private var folderToRename: VaultFolder?
+    @State private var showingRenameFolder = false
 
     private var sourceItems: [VaultItem] {
         let source: [VaultItem]
@@ -26,7 +29,8 @@ struct VaultHomeView: View {
         case .archived: source = vault.archivedItems
         case .deleted: source = vault.deletedItems
         }
-        let filtered = source.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
+        let inFolder = selectedFolderID.map { id in source.filter { $0.folderId == id } } ?? source
+        let filtered = inFolder.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
         return filtered.sorted {
             let comparison: ComparisonResult
             switch sort {
@@ -43,15 +47,45 @@ struct VaultHomeView: View {
     var body: some View {
         NavigationSplitView {
             List {
-                ForEach(VaultSection.allCases) { value in
-                    Button {
-                        section = value
-                        if value == .hidden && !hiddenSecurity.isUnlocked { showingHiddenGate = true }
-                    } label: {
-                        Label(value.rawValue, systemImage: icon(for: value))
-                            .foregroundStyle(section == value ? Color.accentColor : Color.primary)
+                Section("Vault") {
+                    ForEach(VaultSection.allCases) { value in
+                        Button {
+                            selectedFolderID = nil
+                            section = value
+                            if value == .hidden && !hiddenSecurity.isUnlocked { showingHiddenGate = true }
+                        } label: {
+                            Label(value.rawValue, systemImage: icon(for: value))
+                                .foregroundStyle(section == value && selectedFolderID == nil ? Color.accentColor : Color.primary)
+                        }
+                        .listRowBackground(section == value && selectedFolderID == nil ? Color.accentColor.opacity(0.10) : Color.clear)
                     }
-                    .listRowBackground(section == value ? Color.accentColor.opacity(0.10) : Color.clear)
+                }
+                Section("Folders") {
+                    ForEach(vault.folders.filter { !$0.hidden || hiddenSecurity.isUnlocked }) { folder in
+                        Button {
+                            selectedFolderID = folder.id
+                            section = .unlocked
+                        } label: {
+                            Label(folder.name, systemImage: "folder")
+                                .foregroundStyle(selectedFolderID == folder.id ? Color.accentColor : Color.primary)
+                        }
+                        .listRowBackground(selectedFolderID == folder.id ? Color.accentColor.opacity(0.10) : Color.clear)
+                        .contextMenu {
+                            Button("Rename", systemImage: "pencil") {
+                                folderToRename = folder
+                                folderName = folder.name
+                                showingRenameFolder = true
+                            }
+                            Button(folder.hidden ? "Unhide Folder" : "Hide Folder", systemImage: "eye.slash") {
+                                perform { try vault.setFolderHidden(folder, hidden: !folder.hidden) }
+                                if folder.hidden && selectedFolderID == folder.id { selectedFolderID = nil }
+                            }
+                            Button("Delete Folder", systemImage: "trash", role: .destructive) {
+                                perform { try vault.deleteFolder(folder) }
+                                if selectedFolderID == folder.id { selectedFolderID = nil }
+                            }
+                        }
+                    }
                 }
             }
             .navigationTitle("FileWall")
@@ -88,9 +122,10 @@ struct VaultHomeView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .navigationTitle(section.rawValue)
+            .navigationTitle(selectedFolderID.flatMap { id in vault.folders.first(where: { $0.id == id })?.name } ?? section.rawValue)
             .searchable(text: $search, prompt: "Search files")
             .onChange(of: section) { _, value in
+                if value != .unlocked { selectedFolderID = nil }
                 if value == .hidden && !hiddenSecurity.isUnlocked { showingHiddenGate = true }
             }
             .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
@@ -120,6 +155,14 @@ struct VaultHomeView: View {
         .sheet(isPresented: $showingBackup) { PortableBackupSheet().environment(vault) }
         .sheet(isPresented: $showingConvert) { ConvertView().environment(vault) }
         .sheet(item: $selectedItem) { item in FilePreviewSheet(item: item).environment(vault) }
+        .alert("Rename folder", isPresented: $showingRenameFolder) {
+            TextField("Folder name", text: $folderName)
+            Button("Cancel", role: .cancel) { folderToRename = nil }
+            Button("Save") {
+                if let folderToRename { perform { try vault.renameFolder(folderToRename, to: folderName) } }
+                folderToRename = nil
+            }
+        }
         .sheet(isPresented: $showingHiddenGate, onDismiss: {
             if !hiddenSecurity.isUnlocked { section = .unlocked }
         }) { HiddenVaultGateView(security: hiddenSecurity) }
@@ -174,6 +217,12 @@ struct VaultHomeView: View {
                 Button("Delete Permanently", systemImage: "trash", role: .destructive) { perform { try vault.deletePermanently(item) } }
             } else {
                 Button(item.hidden ? "Unhide" : "Hide", systemImage: "eye.slash") { perform { try vault.setHidden(item, hidden: !item.hidden) } }
+                Menu("Move to Folder") {
+                    Button("Root", systemImage: "tray") { perform { try vault.moveItem(item, to: nil) } }
+                    ForEach(vault.folders.filter { !$0.hidden || hiddenSecurity.isUnlocked }) { folder in
+                        Button(folder.name, systemImage: "folder") { perform { try vault.moveItem(item, to: folder.id) } }
+                    }
+                }
                 Button(item.archived ? "Unarchive" : "Archive", systemImage: "archivebox") { perform { try vault.setArchived(item, archived: !item.archived) } }
                 Button("Move to Recently Deleted", systemImage: "trash", role: .destructive) { perform { try vault.moveToTrash(item) } }
             }

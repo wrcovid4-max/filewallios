@@ -128,6 +128,37 @@ final class VaultStore {
         try saveMetadata()
     }
 
+    func renameFolder(_ folder: VaultFolder, to name: String) throws {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let index = folders.firstIndex(where: { $0.id == folder.id }) else { return }
+        folders[index].name = trimmed
+        folders[index].updatedAt = nowMillis
+        try saveMetadata()
+    }
+
+    func setFolderHidden(_ folder: VaultFolder, hidden: Bool) throws {
+        guard let index = folders.firstIndex(where: { $0.id == folder.id }) else { return }
+        folders[index].hidden = hidden
+        folders[index].updatedAt = nowMillis
+        try saveMetadata()
+    }
+
+    func deleteFolder(_ folder: VaultFolder) throws {
+        for index in items.indices where items[index].folderId == folder.id {
+            items[index].folderId = nil
+            items[index].updatedAt = nowMillis
+        }
+        folders.removeAll { $0.id == folder.id }
+        try saveMetadata()
+    }
+
+    func moveItem(_ item: VaultItem, to folderID: String?) throws {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[index].folderId = folderID
+        items[index].updatedAt = nowMillis
+        try saveMetadata()
+    }
+
     func deletePermanently(_ item: VaultItem) throws {
         items.removeAll { $0.id == item.id }
         try saveMetadata()
