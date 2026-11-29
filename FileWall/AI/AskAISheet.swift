@@ -15,6 +15,15 @@ enum AIConsent {
         guard !item.isHidden else { return }
         UserDefaults.standard.set(true, forKey: "ai_doc_\(item.id.uuidString)")
     }
+
+    static let vaultHistoryID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+    static var vaultAllowed: Bool {
+        let defaults = UserDefaults.standard
+        return defaults.bool(forKey: allFilesKey) || defaults.bool(forKey: "ai_doc_vault-summary")
+    }
+    static func rememberVault() {
+        UserDefaults.standard.set(true, forKey: "ai_doc_vault-summary")
+    }
 }
 
 /// Reads the text of a decrypted preview file (PDF or plain text).
@@ -30,8 +39,11 @@ enum DocText {
 }
 
 struct AskAISheet: View {
-    let item: VaultFileSnapshot
-    let side: VaultSideSelector
+    let item: VaultFileSnapshot?
+    let side: VaultSideSelector?
+    private var isHidden: Bool { item?.isHidden ?? false }
+    private var isVaultSummary: Bool { item.map { _ in false } ?? true }
+    private var historyID: UUID { item?.id ?? AIConsent.vaultHistoryID }
 
     @Environment(\.dismiss) private var dismiss
     @State private var allowed = false
@@ -55,17 +67,17 @@ struct AskAISheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
-                if !item.isHidden {
+                if !isHidden {
                     ToolbarItem(placement: .primaryAction) {
                         Button { showHistory = true } label: { Image(systemName: "clock.arrow.circlepath") }
                     }
                 }
             }
         }
-        .onAppear { allowed = AIConsent.allowed(for: item) }
+         .onAppear { allowed = item.map { AIConsent.allowed(for: $0) } ?? AIConsent.vaultAllowed }
         .onChange(of: speech.text) { input = $0 }
         .sheet(isPresented: $showHistory) {
-            ChatHistoryList(itemID: item.id) { chat in
+            ChatHistoryList(itemID: historyID) { chat in
                 chatID = chat.id
                 turns = chat.turns.map { GeminiClient.Turn(fromUser: $0.fromUser, text: $0.text) }
                 showHistory = false
@@ -80,15 +92,18 @@ struct AskAISheet: View {
     private var consentCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Send to Google Gemini?").font(.title3.bold())
-            Text(item.isHidden
+            Text(isHidden
                  ? "This item is in the hidden vault, so you are asked every time. Nothing is remembered."
-                 : "To answer, FileWall sends the text it needs to Google Gemini. Choose Not now and nothing is sent. Your choice is remembered for this item.")
+                 : isVaultSummary
+                    ? "To answer, FileWall sends a list of your visible vault files to Google Gemini. Hidden files are never included."
+                    : "To answer, FileWall sends the text it needs to Google Gemini. Choose Not now and nothing is sent. Your choice is remembered for this item.")
                 .foregroundColor(.secondary)
             HStack {
                 Button("Not now") { dismiss() }
                 Spacer()
                 Button("Allow") {
-                    AIConsent.remember(for: item)
+                    if let item { AIConsent.remember(for: item) }
+                    else { AIConsent.rememberVault() }
                     allowed = true
                 }
                 .buttonStyle(.borderedProminent)
@@ -102,7 +117,7 @@ struct AskAISheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if turns.isEmpty {
-                        Text("Ask about this file").font(.headline)
+                        Text(isVaultSummary ? "Ask about your vault" : "Ask about this file").font(.headline)
                         Text("Tap a suggestion, or type your own question.")
                             .foregroundColor(.secondary)
                         ForEach(suggestions, id: \.self) { s in
@@ -157,13 +172,25 @@ struct AskAISheet: View {
     private func prepare() async {
         guard context.isEmpty else { return }
         var text = ""
-        if let url = try? await VaultService.shared.decryptToPreviewCache(id: item.id, name: item.name, side: side) {
-            text = DocText.read(url: url)
-            fileURL = url
+        if let item, let side {
+            if let url = try? await VaultService.shared.decryptToPreviewCache(id: item.id, name: item.name, side: side) {
+                text = DocText.read(url: url)
+                fileURL = url
+            }
+        } else if let store = try? await VaultService.shared.vaultStore(),
+                  let files = try? await store.allFilesForBackup(sides: [.standard]) {
+            text = files
+                .filter { $0.deletedAt == nil && !$0.isHidden }
+                .sorted { $0.dateAdded > $1.dateAdded }
+                .prefix(300)
+                .map { "\($0.name) | \($0.category.rawValue) | \($0.byteSize) bytes" }
+                .joined(separator: "\n")
         }
         context = String(text.prefix(60000))
         if !context.isEmpty {
-            suggestions = (try? await GeminiClient.suggestQuestions(context: context)) ?? []
+            suggestions = isVaultSummary
+                ? ["How many files do I have?", "Which files are the largest?", "What did I save most recently?"]
+                : ((try? await GeminiClient.suggestQuestions(context: context)) ?? [])
         }
     }
 
@@ -184,13 +211,13 @@ struct AskAISheet: View {
             await MainActor.run {
                 turns.append(GeminiClient.Turn(fromUser: false, text: answer))
                 sending = false
-                if !item.isHidden {
+                if !isHidden {
                     ChatHistoryStore.save(SavedChat(
                         id: chatID,
                         title: turns.first(where: { $0.fromUser })?.text ?? "Chat",
                         updated: Date(),
                         turns: turns.map { StoredTurn(fromUser: $0.fromUser, text: $0.text) }
-                    ), for: item.id)
+                    ), for: historyID)
                 }
             }
         }

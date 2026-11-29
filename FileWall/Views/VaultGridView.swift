@@ -53,6 +53,7 @@ struct VaultGridView: View {
     @State private var showShare = false
     @State private var selectedIDs: Set<UUID> = []
     @State private var showBatchMove = false
+    @State private var showVaultAI = false
 
     private var isRoot: Bool { folder == nil }
     private var density: GridDensity { GridDensity(rawValue: densityRaw) ?? .comfortable }
@@ -92,6 +93,7 @@ struct VaultGridView: View {
             }
             return true
         }
+        .sheet(isPresented: $showVaultAI) { AskAISheet(item: nil, side: nil) }
         .sheet(isPresented: $showShare) { ActivityView(items: shareURLs) }
         .sheet(item: $moveTarget) { target in
             MoveSheet(folders: rootFolders, currentFolder: target.folderID) { destination in
@@ -422,6 +424,12 @@ struct VaultGridView: View {
                 }
             } label: {
                 Image(systemName: categoryFilter == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+            }
+        }
+        if isRoot && side == .standard {
+            ToolbarItem(placement: .primaryAction) {
+                Button { showVaultAI = true } label: { Image(systemName: "sparkles") }
+                    .help("Ask AI about your vault")
             }
         }
         ToolbarItem(placement: .primaryAction) {
