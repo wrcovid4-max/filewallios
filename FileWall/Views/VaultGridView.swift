@@ -24,10 +24,10 @@ struct VaultGridView: View {
     @State private var trashCount = 0
     @State private var searchText = ""
     @State private var categoryFilter: VaultCategory?
-    @State private var density: GridDensity = .comfortable
-    @State private var sortField: VaultSortField = .dateAdded
-    @State private var sortAscending = false
-    @State private var listView = false
+    @AppStorage("vault.gridDensity") private var densityRaw = GridDensity.comfortable.rawValue
+    @AppStorage("vault.sortField") private var sortFieldRaw = VaultSortField.dateAdded.rawValue
+    @AppStorage("vault.sortAscending") private var sortAscending = false
+    @AppStorage("vault.listView") private var listView = false
 
     // Import
     @State private var photoPicks: [PhotosPickerItem] = []
@@ -55,6 +55,8 @@ struct VaultGridView: View {
     @State private var showBatchMove = false
 
     private var isRoot: Bool { folder == nil }
+    private var density: GridDensity { GridDensity(rawValue: densityRaw) ?? .comfortable }
+    private var sortField: VaultSortField { VaultSortField(rawValue: sortFieldRaw) ?? .dateAdded }
     private var columns: [GridItem] { [GridItem(.adaptive(minimum: density.minimum), spacing: 8)] }
     private var navTitle: String { folder?.name ?? (side == .hidden ? "Hidden" : "Vault") }
 
@@ -396,9 +398,9 @@ struct VaultGridView: View {
                         Text(category.rawValue.capitalized).tag(VaultCategory?.some(category))
                     }
                 }
-                Picker("Sort by", selection: $sortField) {
+                Picker("Sort by", selection: $sortFieldRaw) {
                     ForEach(VaultSortField.allCases, id: \.self) { field in
-                        Text(field.title).tag(field)
+                        Text(field.title).tag(field.rawValue)
                     }
                 }
                 Button {
@@ -412,9 +414,9 @@ struct VaultGridView: View {
                     Text("List").tag(true)
                 }
                 if !listView {
-                    Picker("Grid size", selection: $density) {
+                    Picker("Grid size", selection: $densityRaw) {
                         ForEach(GridDensity.allCases, id: \.self) { d in
-                            Label(d.title, systemImage: d.symbol).tag(d)
+                            Label(d.title, systemImage: d.symbol).tag(d.rawValue)
                         }
                     }
                 }
