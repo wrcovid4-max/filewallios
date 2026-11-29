@@ -45,8 +45,8 @@ struct OpenFileWallSettingsIntent: AppIntent {
 
 struct FileWallShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: SearchFileWallIntent(), phrases: ["Search in FileWall", "Find a file in FileWall"], shortTitle: "Search", systemImageName: "magnifyingglass")
-        AppShortcut(intent: OpenFileWallConvertIntent(), phrases: ["Convert a file with FileWall"], shortTitle: "Convert", systemImageName: "doc.badge.gearshape")
-        AppShortcut(intent: OpenFileWallSettingsIntent(), phrases: ["Open FileWall settings"], shortTitle: "Settings", systemImageName: "gearshape")
+        AppShortcut(intent: SearchFileWallIntent(), phrases: ["Search in \\(.applicationName)", "Find a file in \\(.applicationName)"], shortTitle: "Search", systemImageName: "magnifyingglass")
+        AppShortcut(intent: OpenFileWallConvertIntent(), phrases: ["Convert a file with \\(.applicationName)"], shortTitle: "Convert", systemImageName: "doc.badge.gearshape")
+        AppShortcut(intent: OpenFileWallSettingsIntent(), phrases: ["Open \\(.applicationName) settings"], shortTitle: "Settings", systemImageName: "gearshape")
     }
 }
