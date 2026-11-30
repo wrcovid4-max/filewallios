@@ -191,13 +191,16 @@ final class FirebaseCloudSync {
         var checksum: String?
         var status = "metadata_only"
         if let passphrase {
-            guard item.sizeBytes <= 200 * 1024 * 1024 else {
-                throw cloudError("Files larger than 200 MiB are not supported by cross-device sync yet.")
-            }
-            let plaintext = try vault.plaintextData(for: item)
-            let encrypted = try SyncCrypto.encrypt(plaintext, passphrase: passphrase)
-            try await uploadStorage(encrypted, path: "users/\(uid)/files/\(item.id)", token: token)
-            checksum = "sha256:" + SHA256.hash(data: encrypted).map { String(format: "%02x", $0) }.joined()
+            let staging = FileManager.default.temporaryDirectory
+                .appendingPathComponent("filewall-sync-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: staging) }
+            let plaintext = staging.appendingPathComponent("payload.plain")
+            let encrypted = staging.appendingPathComponent("payload.enc")
+            try vault.exportDecrypted(item, to: plaintext)
+            try SyncCrypto.encryptFile(source: plaintext, destination: encrypted, passphrase: passphrase)
+            try await uploadStorageFile(encrypted, path: "users/\(uid)/files/\(item.id)", token: token)
+            checksum = try checksumFile(encrypted)
             status = "ready"
         }
         let category: String
@@ -222,12 +225,16 @@ final class FirebaseCloudSync {
     }
 
     private func pullFile(_ remote: RemoteFile, vault: VaultStore, uid: String, token: String, passphrase: String) async throws {
-        guard remote.item.sizeBytes <= 200 * 1024 * 1024 else {
-            throw cloudError("Files larger than 200 MiB are not supported by cross-device sync yet.")
-        }
-        let encrypted = try await downloadStorage(path: "users/\(uid)/files/\(remote.item.id)", token: token)
-        let plaintext = try SyncCrypto.decrypt(encrypted, passphrase: passphrase)
-        try vault.writeIncomingPlaintext(plaintext, for: remote.item)
+        let staging = FileManager.default.temporaryDirectory
+            .appendingPathComponent("filewall-sync-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let encrypted = try await downloadStorageFile(
+            path: "users/\(uid)/files/\(remote.item.id)", token: token, destination: staging.appendingPathComponent("payload.enc")
+        )
+        let plaintext = staging.appendingPathComponent("payload.plain")
+        try SyncCrypto.decryptFile(source: encrypted, destination: plaintext, passphrase: passphrase)
+        try vault.writeIncomingPlaintextFile(plaintext, for: remote.item)
     }
 
 
@@ -333,6 +340,39 @@ final class FirebaseCloudSync {
         request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
         let (data, response) = try await session.upload(for: request, from: data)
         try check(response, data: data)
+    }
+
+    private func uploadStorageFile(_ file: URL, path: String, token: String) async throws {
+        var components = URLComponents(string: "https://firebasestorage.googleapis.com/v0/b/\(bucket!)/o")!
+        components.queryItems = [URLQueryItem(name: "uploadType", value: "media"), URLQueryItem(name: "name", value: path)]
+        var request = URLRequest(url: components.url!)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        let (data, response) = try await session.upload(for: request, fromFile: file)
+        try check(response, data: data)
+    }
+
+    private func downloadStorageFile(path: String, token: String, destination: URL) async throws -> URL {
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.!~*'()")
+        let encoded = path.addingPercentEncoding(withAllowedCharacters: allowed) ?? path
+        var request = URLRequest(url: URL(string: "https://firebasestorage.googleapis.com/v0/b/\(bucket!)/o/\(encoded)?alt=media")!)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (temporary, response) = try await session.download(for: request)
+        try check(response, data: Data())
+        try? FileManager.default.removeItem(at: destination)
+        try FileManager.default.moveItem(at: temporary, to: destination)
+        return destination
+    }
+
+    private func checksumFile(_ url: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let chunk = try handle.read(upToCount: 64 * 1024), !chunk.isEmpty {
+            hasher.update(data: chunk)
+        }
+        return "sha256:" + hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
     private func downloadStorage(path: String, token: String) async throws -> Data {
