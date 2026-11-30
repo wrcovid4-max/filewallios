@@ -15,6 +15,33 @@ enum SyncCrypto {
         }
     }
 
+    /// Streams the portable FWIOS002 format; memory use is bounded to one 1 MiB chunk.
+    static func encryptFile(source: URL, destination: URL, passphrase: String) throws {
+        let salt = randomBytes(16)
+        let key = try derive(passphrase, salt: salt)
+        try ChunkedVaultCipher.encryptSync(
+            source: source, destination: destination,
+            key: SymmetricKey(data: key), salt: salt
+        )
+    }
+
+    /// Reads new chunked blobs without buffering the file. Existing single-record blobs
+    /// remain readable through the legacy Data-based decoder.
+    static func decryptFile(source: URL, destination: URL, passphrase: String) throws {
+        let handle = try FileHandle(forReadingFrom: source)
+        let prefix = try handle.read(upToCount: 24) ?? Data()
+        try? handle.close()
+        if prefix.count == 24, prefix.prefix(8) == Data("FWIOS002".utf8) {
+            let salt = prefix.suffix(16)
+            let key = try derive(passphrase, salt: Data(salt))
+            try ChunkedVaultCipher.decryptSync(source: source, destination: destination,
+                                                key: SymmetricKey(data: key))
+        } else {
+            let payload = try Data(contentsOf: source)
+            try decrypt(payload, passphrase: passphrase).write(to: destination, options: [.atomic])
+        }
+    }
+
     /// Android-compatible envelope: [salt 16][GCM nonce 12][ciphertext][GCM tag 16].
     static func encrypt(_ plaintext: Data, passphrase: String) throws -> Data {
         let salt = randomBytes(16)
