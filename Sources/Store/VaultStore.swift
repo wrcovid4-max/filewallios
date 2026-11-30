@@ -237,7 +237,7 @@ final class VaultStore {
         let source = root.appendingPathComponent("blobs").appendingPathComponent(item.blobName)
         do {
             try ChunkedVaultCipher.decrypt(source: source, destination: destination, key: key)
-            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: destination.path)
+            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUnlessOpen], ofItemAtPath: destination.path)
             return destination
         } catch {
             try? FileManager.default.removeItem(at: destination)
@@ -298,7 +298,7 @@ final class VaultStore {
         guard let key else { throw VaultCipherError.invalidFormat }
         let staging = previewRoot.appendingPathComponent(UUID().uuidString + ".incoming")
         defer { try? FileManager.default.removeItem(at: staging) }
-        try plaintext.write(to: staging, options: [.atomic, .completeFileProtection])
+        try plaintext.write(to: staging, options: [.atomic, .completeFileProtectionUnlessOpen])
         let blobName = item.id + ".fw"
         let destination = root.appendingPathComponent("blobs").appendingPathComponent(blobName)
         try ChunkedVaultCipher.encrypt(source: staging, destination: destination, key: key)
