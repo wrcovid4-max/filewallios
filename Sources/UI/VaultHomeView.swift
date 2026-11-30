@@ -25,6 +25,7 @@ struct VaultHomeView: View {
     @State private var showingDeleteFolder = false
     @State private var selectionMode = false
     @State private var selectedItemIDs: Set<String> = []
+    @State private var pendingDeepLink: URL?
 
     private var sourceItems: [VaultItem] {
         let source: [VaultItem]
@@ -244,6 +245,10 @@ struct VaultHomeView: View {
         }
         .sheet(isPresented: $showingHiddenGate, onDismiss: {
             if !hiddenSecurity.isUnlocked { section = .unlocked }
+            if let pendingDeepLink {
+                self.pendingDeepLink = nil
+                handleDeepLink(pendingDeepLink)
+            }
         }) { HiddenVaultGateView(security: hiddenSecurity) }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active {
@@ -260,16 +265,28 @@ struct VaultHomeView: View {
         } message: { Text(vault.lastError ?? "") }
         .onOpenURL { url in
             guard url.scheme == "filewall" else { return }
-            switch url.host {
-            case "search":
-                let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "query" })?.value ?? ""
-                section = .unlocked
-                selectedFolderID = nil
-                search = query
-            case "convert": showingConvert = true
-            case "settings": showingSettings = true
-            default: break
+            // Defer sheet-producing routes while the hidden-vault gate is on screen.
+            // SwiftUI cannot reliably present a second sheet over an active lock gate.
+            if showingHiddenGate {
+                pendingDeepLink = url
+            } else {
+                handleDeepLink(url)
             }
+        }
+    }
+
+
+    private func handleDeepLink(_ url: URL) {
+        guard url.scheme == "filewall" else { return }
+        switch url.host {
+        case "search":
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "query" })?.value ?? ""
+            section = .unlocked
+            selectedFolderID = nil
+            search = query
+        case "convert": showingConvert = true
+        case "settings": showingSettings = true
+        default: break
         }
     }
 
