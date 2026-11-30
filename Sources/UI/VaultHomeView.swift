@@ -26,6 +26,15 @@ struct VaultHomeView: View {
     @State private var selectionMode = false
     @State private var selectedItemIDs: Set<String> = []
     @State private var pendingDeepLink: URL?
+    @State private var cloudSync = FirebaseCloudSync()
+    @State private var cloudSyncTask: Task<Void, Never>?
+    @State private var isCloudSyncing = false
+
+    private var cloudSyncFingerprint: String {
+        (vault.items.map { "file:\($0.id):\($0.modifiedAt)" } +
+         vault.folders.map { "folder:\($0.id):\($0.modifiedAt)" })
+            .sorted().joined(separator: "|")
+    }
 
     private var sourceItems: [VaultItem] {
         let source: [VaultItem]
@@ -250,6 +259,9 @@ struct VaultHomeView: View {
                 handleDeepLink(pendingDeepLink)
             }
         }) { HiddenVaultGateView(security: hiddenSecurity) }
+        .onChange(of: cloudSyncFingerprint) { _, _ in
+            scheduleCloudSync()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active {
                 hiddenSecurity.lock()
@@ -275,6 +287,27 @@ struct VaultHomeView: View {
         }
     }
 
+
+
+    /// Keep the iOS vault in step after imports, renames, moves, archive and
+    /// trash operations. Android already debounces local changes into sync;
+    /// this gives iOS the same behaviour without requiring the user to reopen
+    /// the backup sheet and press "Sync now" after every file operation.
+    private func scheduleCloudSync() {
+        guard !isCloudSyncing, cloudSync.isSignedIn else { return }
+        cloudSyncTask?.cancel()
+        cloudSyncTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, !isCloudSyncing, cloudSync.isSignedIn else { return }
+            isCloudSyncing = true
+            defer { isCloudSyncing = false }
+            do {
+                _ = try await cloudSync.syncNow(vault: vault)
+            } catch {
+                vault.report(error)
+            }
+        }
+    }
 
     private func handleDeepLink(_ url: URL) {
         guard url.scheme == "filewall" else { return }
