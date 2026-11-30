@@ -370,7 +370,7 @@ final class VaultStore {
 
     private func saveMetadata() throws {
         let data = try JSONEncoder().encode(Metadata(items: items, folders: folders, fileTombstones: fileTombstones))
-        try data.write(to: metadataURL(), options: [.atomic, .completeFileProtection])
+        try data.write(to: metadataURL(), options: [.atomic, .completeFileProtectionUnlessOpen])
     }
 
     private struct Metadata: Codable {
