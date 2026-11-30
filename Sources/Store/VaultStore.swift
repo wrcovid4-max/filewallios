@@ -339,6 +339,18 @@ final class VaultStore {
         return try Data(contentsOf: temporary)
     }
 
+    func writeIncomingPlaintextFile(_ source: URL, for item: VaultItem) throws {
+        guard let key else { throw VaultCipherError.invalidFormat }
+        let blobName = item.id + ".fw"
+        let destination = root.appendingPathComponent("blobs").appendingPathComponent(blobName)
+        try ChunkedVaultCipher.encrypt(source: source, destination: destination, key: key)
+        let stored = VaultItem(id: item.id, name: item.name, mimeType: item.mimeType,
+            sizeBytes: item.sizeBytes, addedAt: item.addedAt, folderId: item.folderId,
+            hidden: item.hidden, archived: item.archived, deletedAt: item.deletedAt,
+            blobName: blobName, updatedAt: item.updatedAt)
+        try upsertRemoteItem(stored)
+    }
+
     func writeIncomingPlaintext(_ plaintext: Data, for item: VaultItem) throws {
         guard let key else { throw VaultCipherError.invalidFormat }
         let staging = previewRoot.appendingPathComponent(UUID().uuidString + ".incoming")
