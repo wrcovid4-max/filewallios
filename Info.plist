@@ -15,7 +15,7 @@
 <key>FirebaseStorageBucket</key><string>filewall-21cb8.firebasestorage.app</string>
 <key>GoogleOAuthClientID</key><string>$(GOOGLE_OAUTH_CLIENT_ID)</string>
 <key>GoogleOAuthReversedClientID</key><string>$(GOOGLE_OAUTH_REVERSED_CLIENT_ID)</string>
-<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>$(GOOGLE_OAUTH_REVERSED_CLIENT_ID)</string></array></dict><dict><key>CFBundleURLSchemes</key><array><string>filewall</string></array></dict></array>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>filewall</string></array></dict></array>
 <key>NSFaceIDUsageDescription</key><string>Use Face ID to unlock your FileWall vault.</string>
 <key>UIFileSharingEnabled</key><false/>
 <key>LSSupportsOpeningDocumentsInPlace</key><false/>
