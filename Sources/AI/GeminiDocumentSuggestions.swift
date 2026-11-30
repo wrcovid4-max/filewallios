@@ -18,22 +18,36 @@ enum GeminiDocumentSuggestions {
                 ["role": "user", "parts": [["text": prompt]]]
             ]
         ]
-        var lastError: Error?
-        for model in models {
+
+        var lastRetryableError: Error?
+        for (index, model) in models.enumerated() {
             do {
-                var components = URLComponents(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent")!
-                components.queryItems = nil
-                var request = URLRequest(url: components.url!)
+                let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent")!
+                var request = URLRequest(url: url)
                 request.httpMethod = "POST"
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
                 request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
                 let (data, response) = try await URLSession.shared.data(for: request)
-                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                    let detail = String(data: data, encoding: .utf8) ?? "Unknown Gemini error"
-                    throw NSError(domain: "FileWallGemini", code: (response as? HTTPURLResponse)?.statusCode ?? -1,
-                                  userInfo: [NSLocalizedDescriptionKey: String(detail.prefix(240))])
+                guard let http = response as? HTTPURLResponse else {
+                    throw NSError(domain: "FileWallGemini", code: -1,
+                                  userInfo: [NSLocalizedDescriptionKey: "Gemini returned an invalid response."])
                 }
+                guard (200..<300).contains(http.statusCode) else {
+                    let detail = String(data: data, encoding: .utf8) ?? "Unknown Gemini error"
+                    let error = NSError(domain: "FileWallGemini", code: http.statusCode,
+                                        userInfo: [NSLocalizedDescriptionKey: String(detail.prefix(240))])
+                    // Only retry when the server explicitly says this model is unavailable
+                    // or rate-limited. Never resend document text after auth, permission,
+                    // malformed-request, transport, or unknown failures.
+                    if index + 1 < models.count && (http.statusCode == 404 || http.statusCode == 429) {
+                        lastRetryableError = error
+                        continue
+                    }
+                    throw error
+                }
+
                 let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
                 let candidates = json?["candidates"] as? [[String: Any]]
                 let content = candidates?.first?["content"] as? [String: Any]
@@ -48,9 +62,11 @@ enum GeminiDocumentSuggestions {
                 }
                 return Array(questions)
             } catch {
-                lastError = error
+                // Network errors and local parsing errors are not safe reasons to send the
+                // same private document to a second model endpoint.
+                throw error
             }
         }
-        throw lastError ?? NSError(domain: "FileWallGemini", code: 4)
+        throw lastRetryableError ?? NSError(domain: "FileWallGemini", code: 4)
     }
 }
