@@ -42,6 +42,7 @@ final class VaultStore {
                 recordFileTombstone(item)
                 try? FileManager.default.removeItem(at: root.appendingPathComponent("blobs").appendingPathComponent(item.blobName))
                 removeThumbnailCache(for: item)
+                clearAISuggestionCache(for: item)
             }
             let liveIDs = Set(liveItems.map(\.id))
             items.removeAll { liveIDs.contains($0.id) }
@@ -79,6 +80,37 @@ final class VaultStore {
             throw error
         }
     }
+
+    private func aiSuggestionCacheKey(for item: VaultItem) -> String {
+        "filewall.ai.questions.\(item.id).\(item.modifiedAt)"
+    }
+
+    /// AI question suggestions are cached as AES-GCM ciphertext, never plaintext UserDefaults.
+    func cachedAISuggestions(for item: VaultItem) -> [String]? {
+        guard !item.hidden, let key,
+              let encrypted = UserDefaults.standard.data(forKey: aiSuggestionCacheKey(for: item)),
+              let box = try? AES.GCM.SealedBox(combined: encrypted),
+              let clear = try? AES.GCM.open(box, using: key),
+              let questions = try? JSONDecoder().decode([String].self, from: clear),
+              questions.count == 3 else { return nil }
+        return questions
+    }
+
+    func saveAISuggestions(_ questions: [String], for item: VaultItem) {
+        guard !item.hidden, questions.count == 3, let key,
+              let clear = try? JSONEncoder().encode(questions),
+              let box = try? AES.GCM.seal(clear, using: key),
+              let encrypted = box.combined else { return }
+        UserDefaults.standard.set(encrypted, forKey: aiSuggestionCacheKey(for: item))
+    }
+
+    private func clearAISuggestionCache(for item: VaultItem) {
+        let prefix = "filewall.ai.questions.\(item.id)."
+        for cacheKey in UserDefaults.standard.dictionaryRepresentation().keys where cacheKey.hasPrefix(prefix) {
+            UserDefaults.standard.removeObject(forKey: cacheKey)
+        }
+    }
+
     func clearError() { lastError = nil }
 
     func importFile(_ url: URL) throws {
@@ -181,6 +213,7 @@ final class VaultStore {
             recordFileTombstone(item)
             try? FileManager.default.removeItem(at: root.appendingPathComponent("blobs").appendingPathComponent(item.blobName))
             removeThumbnailCache(for: item)
+            clearAISuggestionCache(for: item)
         }
         let liveIDs = Set(liveItems.map(\.id))
         items.removeAll { liveIDs.contains($0.id) }
@@ -208,6 +241,7 @@ final class VaultStore {
         try saveMetadata()
         try? FileManager.default.removeItem(at: root.appendingPathComponent("blobs").appendingPathComponent(item.blobName))
         removeThumbnailCache(for: item)
+        clearAISuggestionCache(for: item)
     }
 
     func thumbnailCacheURL(for item: VaultItem) -> URL {
@@ -269,6 +303,7 @@ final class VaultStore {
             recordFileTombstone(item)
             try? FileManager.default.removeItem(at: root.appendingPathComponent("blobs").appendingPathComponent(item.blobName))
             removeThumbnailCache(for: item)
+            clearAISuggestionCache(for: item)
         }
         let ids = Set(expired.map(\.id))
         items.removeAll { ids.contains($0.id) }
