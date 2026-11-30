@@ -108,13 +108,12 @@ struct FilePreviewSheet: View {
         aiQuestions = []
         defer { isGeneratingAI = false }
         do {
-            let cacheKey = "filewall.ai.questions.\(item.id).\(item.modifiedAt)"
-            if !item.hidden, let cached = UserDefaults.standard.stringArray(forKey: cacheKey), cached.count == 3 {
+            if let cached = vault.cachedAISuggestions(for: item) {
                 aiQuestions = cached
             } else {
                 let text = try extractReadableText(from: url)
                 aiQuestions = try await GeminiDocumentSuggestions.generate(from: text, apiKey: key)
-                if !item.hidden { UserDefaults.standard.set(aiQuestions, forKey: cacheKey) }
+                vault.saveAISuggestions(aiQuestions, for: item)
             }
         } catch {
             aiMessage = error.localizedDescription
