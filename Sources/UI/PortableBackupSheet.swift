@@ -120,7 +120,8 @@ struct PortableBackupSheet: View {
                                     if !drive.isSignedIn { _ = try await drive.signIn() }
                                     let token = try await drive.firebaseAccessToken()
                                     try await firebase.connect(googleAccessToken: token)
-                                    firebaseMessage = "Firebase account connected."
+                                    let result = try await firebase.syncNow(vault: vault)
+                                    firebaseMessage = "Connected and synced: \(result.uploaded) uploaded, \(result.downloaded) downloaded, \(result.metadataOnly) metadata-only.";
                                 } catch { firebaseMessage = error.localizedDescription }
                             }
                         }.disabled(firebaseWorking || !drive.isConfigured)
