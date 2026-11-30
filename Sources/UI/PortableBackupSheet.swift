@@ -92,11 +92,16 @@ struct PortableBackupSheet: View {
                         Label("Firebase account connected", systemImage: "arrow.triangle.2.circlepath.icloud")
                         SecureField("Cross-device sync passphrase", text: $syncPassphrase)
                         Button("Save sync passphrase") {
-                            do {
-                                try firebase.setSyncPassphrase(syncPassphrase)
-                                firebaseMessage = "Sync passphrase saved in this device's Keychain."
-                            } catch { firebaseMessage = error.localizedDescription }
-                        }.disabled(syncPassphrase.utf8.count < 8)
+                            Task {
+                                firebaseWorking = true
+                                defer { firebaseWorking = false }
+                                do {
+                                    try firebase.setSyncPassphrase(syncPassphrase)
+                                    let result = try await firebase.syncNow(vault: vault)
+                                    firebaseMessage = "Passphrase saved. Sync complete: \(result.uploaded) uploaded, \(result.downloaded) downloaded, \(result.metadataOnly) metadata-only."
+                                } catch { firebaseMessage = error.localizedDescription }
+                            }
+                        }.disabled(firebaseWorking || syncPassphrase.utf8.count < 8)
                         Button("Sync now") {
                             Task {
                                 firebaseWorking = true
