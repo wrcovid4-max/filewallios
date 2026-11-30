@@ -10,6 +10,68 @@ enum ChunkedVaultCipher {
     private static let dataRecord: UInt8 = 1
     private static let finalRecord: UInt8 = 0
 
+    /// Portable cloud-sync envelope: magic + per-file salt + authenticated records.
+    static func encryptSync(source: URL, destination: URL, key: SymmetricKey, salt: Data) throws {
+        let input = try FileHandle(forReadingFrom: source)
+        defer { try? input.close() }
+        guard salt.count == 16 else { throw VaultCipherError.invalidFormat }
+        guard FileManager.default.createFile(atPath: destination.path, contents: magic + salt) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        let output = try FileHandle(forWritingTo: destination)
+        defer { try? output.close() }
+        try output.seekToEnd()
+        var index: UInt64 = 0
+        while let chunk = try input.read(upToCount: chunkSize), !chunk.isEmpty {
+            try writeRecord(type: dataRecord, index: index, plaintext: chunk, key: key, to: output)
+            index += 1
+        }
+        try writeRecord(type: finalRecord, index: index, plaintext: Data(), key: key, to: output)
+        try output.synchronize()
+    }
+
+    static func decryptSync(source: URL, destination: URL, key: SymmetricKey) throws {
+        let input = try FileHandle(forReadingFrom: source)
+        defer { try? input.close() }
+        let header = try input.read(upToCount: magic.count) ?? Data()
+        let salt = try input.read(upToCount: 16) ?? Data()
+        guard header == magic, salt.count == 16 else { throw VaultCipherError.invalidFormat }
+        guard FileManager.default.createFile(atPath: destination.path, contents: nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        let output = try FileHandle(forWritingTo: destination)
+        defer { try? output.close() }
+        var index: UInt64 = 0
+        var sawFinal = false
+        while !sawFinal {
+            let typeData = try input.read(upToCount: 1) ?? Data()
+            guard typeData.count == 1, let type = typeData.first else { throw VaultCipherError.invalidFormat }
+            let lengthData = try input.read(upToCount: 4) ?? Data()
+            guard lengthData.count == 4 else { throw VaultCipherError.invalidFormat }
+            let count = lengthData.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
+            guard count >= 28, count <= UInt32(chunkSize + 64) else { throw VaultCipherError.invalidFormat }
+            let encrypted = try input.read(upToCount: Int(count)) ?? Data()
+            guard encrypted.count == Int(count), let box = try? AES.GCM.SealedBox(combined: encrypted) else {
+                throw VaultCipherError.invalidFormat
+            }
+            let clear = try AES.GCM.open(box, using: key, authenticating: aad(type: type, index: index))
+            switch type {
+            case dataRecord:
+                guard !clear.isEmpty else { throw VaultCipherError.invalidFormat }
+                try output.write(contentsOf: clear)
+                index += 1
+            case finalRecord:
+                guard clear.isEmpty else { throw VaultCipherError.invalidFormat }
+                sawFinal = true
+                let trailing = try input.read(upToCount: 1) ?? Data()
+                guard trailing.isEmpty else { throw VaultCipherError.invalidFormat }
+            default:
+                throw VaultCipherError.invalidFormat
+            }
+        }
+        try output.synchronize()
+    }
+
     static func encrypt(source: URL, destination: URL, key: SymmetricKey) throws {
         let input = try FileHandle(forReadingFrom: source)
         defer { try? input.close() }
