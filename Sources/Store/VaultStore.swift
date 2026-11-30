@@ -24,6 +24,7 @@ final class VaultStore {
             try FileManager.default.createDirectory(at: previewRoot, withIntermediateDirectories: true)
             try clearPreviewCache()
             key = try KeychainKey.loadOrCreate()
+            purgeLegacyPlaintextAISuggestionCache()
             try loadMetadata()
             try purgeExpiredTrash()
         } catch { lastError = error.localizedDescription }
@@ -78,6 +79,15 @@ final class VaultStore {
         do { try saveMetadata() } catch {
             try? FileManager.default.removeItem(at: blob)
             throw error
+        }
+    }
+
+
+    private func purgeLegacyPlaintextAISuggestionCache() {
+        let defaults = UserDefaults.standard
+        for (cacheKey, value) in defaults.dictionaryRepresentation()
+        where cacheKey.hasPrefix("filewall.ai.questions.") && value is [String] {
+            defaults.removeObject(forKey: cacheKey)
         }
     }
 
