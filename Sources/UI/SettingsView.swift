@@ -14,6 +14,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                AppleAccountSection()
                 Section("Appearance") {
                     Picker("Theme", selection: settingBinding($theme)) {
                         Text("System").tag("system")
@@ -73,5 +74,14 @@ struct SettingsView: View {
                 UserDefaults.standard.set(Int64(Date().timeIntervalSince1970 * 1000), forKey: "filewall.settings.updatedAt")
             }
         )
+    }
+}
+/// Placeholders: both need a paid Apple Developer capability.
+private struct AppleAccountSection: View {
+    var body: some View {
+        Section("Apple (not active yet)") {
+            Button("Sign in with Apple and Hide My Email", systemImage: "apple.logo") {}
+            Button("Apple Pay", systemImage: "creditcard") {}
+        }
     }
 }
