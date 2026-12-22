@@ -8,7 +8,7 @@
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSRequiresIPhoneOS</key><true/>
-<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><true/></dict>
+<key>UIApplicationSceneManifest</key><dict><key>UISceneConfigurations</key><dict><key>CPTemplateApplicationSceneSessionRoleApplication</key><array><dict><key>UISceneConfigurationName</key><string>CarPlay</string><key>UISceneClassName</key><string>CPTemplateApplicationScene</string><key>UISceneDelegateClassName</key><string>$(PRODUCT_MODULE_NAME).CarPlayDelegate</string></dict></array></dict><key>UIApplicationSupportsMultipleScenes</key><true/></dict>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 <key>FirebaseAPIKey</key><string>AIzaSyCt7BSnXIof8qTFz3UmKDO0gYMlHK8FH90</string>
 <key>FirebaseProjectID</key><string>filewall-21cb8</string>
