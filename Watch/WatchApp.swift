@@ -16,9 +16,10 @@ import WatchConnectivity
 }
 struct FilesView: View {
     let store: Store
+    @State private var query = ""
     var body: some View {
         NavigationStack {
-            List(store.files, id: \.self) { f in
+            List(store.files.filter { query.isEmpty || ($0["name"] ?? "").localizedCaseInsensitiveContains(query) }, id: \.self) { f in
                 NavigationLink(f["name"] ?? "File") {
                     List {
                         ForEach(["name", "type", "size", "added"], id: \.self) { key in
@@ -28,6 +29,7 @@ struct FilesView: View {
                 }
             }
             .navigationTitle("Files")
+            .searchable(text: $query)
             .overlay { if store.files.isEmpty { Text("Open FileWall on your iPhone").multilineTextAlignment(.center) } }
         }
     }
