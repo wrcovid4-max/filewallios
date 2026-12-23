@@ -8,6 +8,7 @@ struct FileWallApp: App {
     var body: some Scene {
         WindowGroup {
             VaultHomeView()
+                .modifier(AppLock())
                 .environment(vault)
                 .onChange(of: vault.items, initial: true) { _, items in WatchSync.shared.send(items) }
                 .tint(Color(red: 0.18, green: 0.43, blue: 0.30))

@@ -15,6 +15,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 AppleAccountSection()
+                SecurityAndStorageSection()
                 Section("Appearance") {
                     Picker("Theme", selection: settingBinding($theme)) {
                         Text("System").tag("system")
