@@ -1,5 +1,6 @@
 import SwiftUI
 import LocalAuthentication
+import UIKit
 
 /// Android parity: locks the app with Face ID or the passcode after it leaves the screen.
 struct AppLock: ViewModifier {
@@ -10,16 +11,8 @@ struct AppLock: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .overlay {
-                if enabled && !unlocked {
-                    VStack(spacing: 16) {
-                        Image(systemName: "lock.fill").font(.largeTitle)
-                        Button("Unlock FileWall") { unlock() }.buttonStyle(.glassProminent)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.background)
-                    .ignoresSafeArea()
-                }
+            .onChange(of: enabled && !unlocked) { _, locked in
+                if locked { LockCover.show { unlock() } } else { LockCover.hide() }
             }
             .onAppear { unlock() }
             .onChange(of: phase) { _, now in
@@ -61,5 +54,39 @@ struct SecurityAndStorageSection: View {
                 }
             }
         }
+    }
+}
+
+/// A window above everything, so sheets and file previews are covered too.
+@MainActor enum LockCover {
+    private static var windows: [UIWindow] = []
+
+    static func show(_ unlock: @escaping () -> Void) {
+        guard windows.isEmpty else { return }
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            let window = UIWindow(windowScene: scene)
+            window.windowLevel = .alert + 1
+            window.rootViewController = UIHostingController(rootView: LockScreen(unlock: unlock))
+            window.isHidden = false
+            windows.append(window)
+        }
+    }
+
+    static func hide() {
+        windows.forEach { $0.isHidden = true }
+        windows = []
+    }
+}
+
+private struct LockScreen: View {
+    let unlock: () -> Void
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "lock.fill").font(.largeTitle)
+            Button("Unlock FileWall", action: unlock).buttonStyle(.glassProminent)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.background)
+        .ignoresSafeArea()
     }
 }
