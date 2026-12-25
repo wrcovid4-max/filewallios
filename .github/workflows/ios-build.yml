@@ -15,7 +15,9 @@ jobs:
           xcodebuild -version
           swift --version
       - name: Build iOS Simulator target
-        run: xcodebuild -project FileWall.xcodeproj -scheme FileWall -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+        run: |
+          set -o pipefail
+          xcodebuild -project FileWall.xcodeproj -scheme FileWall -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log || { grep -E 'error:|error ' build.log | sort -u | head -8 | sed 's/^/::error::/'; exit 1; }
 
       - name: Build visionOS app
         run: |
