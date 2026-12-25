@@ -83,7 +83,7 @@ private struct LockScreen: View {
     var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "lock.fill").font(.largeTitle)
-            Button("Unlock FileWall", action: unlock).buttonStyle(.glassProminent)
+            Button("Unlock FileWall", action: unlock).appButton(prominent: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.background)

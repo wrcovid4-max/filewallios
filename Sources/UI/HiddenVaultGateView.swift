@@ -38,7 +38,7 @@ struct HiddenVaultGateView: View {
                     if busy { ProgressView() }
                     else { Text(security.isPinSet ? "Unlock" : "Create Passcode").frame(maxWidth: .infinity) }
                 }
-                .buttonStyle(.glassProminent)
+                .appButton(prominent: true)
                 .disabled(busy || pin.count != 4 || (!security.isPinSet && confirmation.count != 4) || security.lockoutRemainingMs > 0)
                 if security.isPinSet {
                     Button {

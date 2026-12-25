@@ -10,7 +10,9 @@ struct FileWallApp: App {
             VaultHomeView()
                 .modifier(AppLock())
                 .environment(vault)
+#if os(iOS)
                 .onChange(of: vault.items, initial: true) { _, items in WatchSync.shared.send(items) }
+#endif
                 .tint(Color(red: 0.18, green: 0.43, blue: 0.30))
                 .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
         }
