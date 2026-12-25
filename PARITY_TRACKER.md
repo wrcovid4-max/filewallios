@@ -18,7 +18,7 @@ Apple target: this repository, branch `main`.
 | PDF / media viewer | PDF, image, audio and video viewers | Native Quick Look preview with protected temporary plaintext cache and share action; simulator build passed |
 | Conversion | Text, Word, PowerPoint and text-based files → TXT/PDF | On-device TXT/PDF conversion for TXT, MD, CSV, LOG, JSON, XML, HTML, DOCX and PPTX; simulator build passed |
 | AI document suggestions | Gemini questions generated from a document; Ask AI chat | Implemented for text PDFs and plain-text files; API key stored in Keychain; explicit consent before sending text; full conversational chat is still pending |
-| Wear OS | Read-only companion | Native watchOS companion target is still pending; not marked complete |
+| Wear OS | Read-only companion | Apple Watch app added: file details only; not device tested |
 | Settings sync | Theme, grid, sort, preview preferences | AppStorage preferences + shared Firestore `meta/settings` last-write-wins sync; real-account test pending |
 | App Intents / shortcuts | Search, Convert, Settings launcher shortcuts | iOS App Intents and Siri Shortcuts for Search, Convert and Settings; URL routing and App Shortcut phrases validated by simulator build |
 | Localization | English, Urdu, Punjabi, Arabic, Persian, Spanish and Chinese | English and Urdu string catalogs added for core vault/settings flows; broader screen coverage and language QA pending |

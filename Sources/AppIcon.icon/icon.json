@@ -1,0 +1,1 @@
+{"fill":{"automatic-gradient":"srgb:0.12,0.23,0.54,1.0"},"groups":[{"layers":[{"glass":true,"image-name":"lock.svg","name":"lock"},{"glass":true,"image-name":"folder.svg","name":"folder"}],"shadow":{"kind":"neutral","opacity":0.5},"translucency":{"enabled":true,"value":0.4}}],"supported-platforms":{"circles":["watchOS"],"squares":"shared"}}
