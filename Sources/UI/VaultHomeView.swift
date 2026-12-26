@@ -147,7 +147,7 @@ struct VaultHomeView: View {
                 if grid {
                     ScrollView {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 14)], spacing: 14) {
-                            ForEach(sourceItems) { item in itemCard(item) }
+                            ForEach(sourceItems) { item in itemCard(item).hoverEffect().draggable(item.name) }
                         }.padding()
                     }
                 } else {

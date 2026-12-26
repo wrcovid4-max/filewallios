@@ -49,5 +49,6 @@ struct FileWallShortcuts: AppShortcutsProvider {
         AppShortcut(intent: OpenFileWallConvertIntent(), phrases: ["Convert a file with \(.applicationName)"], shortTitle: "Convert", systemImageName: "doc.badge.gearshape")
         AppShortcut(intent: OpenFileWallSettingsIntent(), phrases: ["Open \(.applicationName) settings"], shortTitle: "Settings", systemImageName: "gearshape")
         AppShortcut(intent: LockFileWallIntent(), phrases: ["Turn on the lock in \(.applicationName)"], shortTitle: "Lock FileWall", systemImageName: "lock")
+        AppShortcut(intent: FileDetailsIntent(), phrases: ["File details in \(.applicationName)"], shortTitle: "File details", systemImageName: "doc.text.magnifyingglass")
     }
 }
