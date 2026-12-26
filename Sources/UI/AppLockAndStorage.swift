@@ -81,8 +81,9 @@ struct SecurityAndStorageSection: View {
 private struct LockScreen: View {
     let unlock: () -> Void
     var body: some View {
-        VStack(spacing: 16) {
+        FoldSplit(stacksWhenNarrow: true) {
             Image(systemName: "lock.fill").font(.largeTitle)
+        } side: {
             Button("Unlock FileWall", action: unlock).appButton(prominent: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
