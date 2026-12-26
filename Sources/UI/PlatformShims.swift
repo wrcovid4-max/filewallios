@@ -25,12 +25,4 @@ extension View {
         statusBarHidden(hidden)
 #endif
     }
-
-    @ViewBuilder func appTranslation(isPresented: Binding<Bool>, text: String) -> some View {
-#if os(iOS)
-        translationPresentation(isPresented: isPresented, text: text)
-#else
-        self
-#endif
-    }
 }
