@@ -14,6 +14,11 @@ jobs:
         run: |
           xcodebuild -version
           swift --version
+      - name: Use Xcode 27.1
+        run: |
+          APP=$(ls -d /Applications/Xcode_27.1*.app 2>/dev/null | head -1)
+          if [ -n "$APP" ]; then sudo xcode-select -s "$APP/Contents/Developer"; fi
+          xcodebuild -version | head -1 | grep -q "Xcode 27.1" || { echo "::error::Xcode 27.1 not selected: $(xcodebuild -version | head -1)"; exit 1; }
       - name: Build iOS Simulator target
         run: |
           set -o pipefail
